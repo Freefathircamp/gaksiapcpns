@@ -86,10 +86,7 @@
 .gs .pp-tiga .pp-nilai{text-align:center}.gs .pp-tiga .pp-nilai .ang{font-size:24px}.gs .pp-tiga>li:first-child .pp-nilai .ang{font-size:36px}
 .gs .pp-malam .pp-nilai small{color:#CBE6F2}
 .gs .pp-lowong{font-size:14px;line-height:1.35;color:#CBE6F2;padding-top:6px!important}
-.gs .pp-kapal{animation:pp-ayun 3.8s ease-in-out infinite alternate}.gs .pp-kapal.k2{animation-delay:-1.3s}.gs .pp-kapal.k3{animation-delay:-2.6s}.gs .pp-kapal.kosong{opacity:.55}
-.gs .pp-arus{animation:pp-arus 7s ease-in-out infinite alternate}.gs .pp-arus.a1{animation-duration:9s;animation-direction:alternate-reverse}.gs .pp-arus.a3{animation-duration:11s}
-@keyframes pp-ayun{from{transform:translateY(-2.5px) rotate(-2deg)}to{transform:translateY(2.5px) rotate(2deg)}}
-@keyframes pp-arus{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
+.gs .pp-kapal.kosong{opacity:.55}
 .gs .pp-daftar>li{display:grid;align-items:center;grid-template-columns:var(--kol) auto minmax(0,1fr) auto;column-gap:10px}
 .gs .pp-org{display:block;width:36px;height:36px;border-radius:11px;background:var(--di-pita2)}
 .gs .pp-nama{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}

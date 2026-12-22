@@ -718,6 +718,7 @@
     const gambar = () => {
       wadah.innerHTML = VIZ.papan({ tab: TABP, isi: P[TABP].isi, saya: P[TABP].saya, akun: punya, ikutTo: punya && AKUN.info.ikutTo, sisa: sisaMinggu() }) + (punya && !AKUN.info.tampil ? '<p class="kecil redup" style="margin-top:14px">Namamu sedang disembunyikan, jadi cuma kamu yang melihat peringkatmu. Bisa diubah di <a href="#/akun" style="color:var(--aksi);font-weight:700">halaman akun</a>.</p>' : '');
       $$('[data-go]', wadah).forEach((b) => b.onclick = () => go(b.dataset.go));
+      VIZ.ombakHidup(wadah);
       $$('[data-papan]', wadah).forEach((b) => b.onclick = () => { TABP = b.dataset.papan; gambar(); const x = $(`[data-papan=${TABP}]`, wadah); if (x) x.focus({ preventScroll: true }); });
       $$('[data-ikut]', wadah).forEach((b) => b.onclick = async () => { b.disabled = true; const v = b.dataset.ikut === '1'; try { await AKUN.atur({ ikutTo: v }); await muat(); toast(v ? 'Skor try out-mu sekarang tampil.' : 'Skor try out-mu disembunyikan.'); } catch (e) { toast(e.message); } if (ada()) { gambar(); const x = $('[data-ikut]', wadah); if (x) x.focus({ preventScroll: true }); } });
     };

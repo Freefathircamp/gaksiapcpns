@@ -62,30 +62,86 @@
   // tiga teratas di atas ombak: makin tinggi peringkatnya, makin dekat ke puncak. Gambar 354 satuan lebar, ombaknya menerus ke kiri kanan
   const TITIK = [[-420, 262, 0.05], [-150, 288, 0], [-20, 284, -0.08], [64, 268, -0.28], [170, 226, -0.5], [280, 166, 0], [400, 226, 0.45], [560, 262, 0], [800, 230, -0.1]];
   const airY = (x) => { let i = 0; while (i < TITIK.length - 2 && x > TITIK[i + 1][0]) i++; const [a, p, m] = TITIK[i], [b, q, n] = TITIK[i + 1], h = b - a, t = (x - a) / h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * p + (t3 - 2 * t2 + t) * h * m + (3 * t2 - 2 * t3) * q + (t3 - t2) * h * n; };
-  const garisAir = (a, b, dy, am, ph) => { let d = ''; for (let x = a; x <= b; x += 5) d += `${d ? 'L' : 'M'}${x} ${(airY(x) + dy + Math.sin(x / 19 + ph) * am).toFixed(1)}`; return d; };
-  const lapis = (dy, am, ph, c) => `<path d="${garisAir(-420, 780, dy, am, ph)}V900H-420Z" fill="${c}"/>`;
+  // tiap lapis = bentuk dasar + riak yang berjalan ke kanan. t dalam detik; t = 0 dipakai saat gerak dimatikan
+  const LAPIS = { a1: [-17, 5.5, 23, 1, 2], a2: [11, 3.4, 18, 1.45, 0], a3: [46, 4.4, 29, 0.8, 1.8] }, KIRI = -190, KANAN = 550;
+  const muka = (n, x, t) => { const [dy, am, pj, v, ph] = LAPIS[n]; return airY(x) + dy + am * Math.sin(x / pj - t * v + ph) + am * 0.8 * Math.sin(x / (pj * 2.7) - t * v * 0.55 + ph) + 5 * Math.sin(t * 0.8) * Math.max(0, 1 - Math.abs(x - 280) / 160); };
+  const garisAir = (n, t, geser, dari, ke) => { let d = ''; for (let x = dari == null ? KIRI : dari; x <= (ke == null ? KANAN : ke); x += 7) d += `${d ? 'L' : 'M'}${x} ${(muka(n, x, t) + (geser || 0)).toFixed(1)}`; return d; };
+  const lapis = (n, t) => `${garisAir(n, t)}V900H${KIRI}Z`;
+  // buih: jambul bergerigi yang ikut hanyut di punggung ombak, tebal di puncak dan menipis ke pinggir
+  const GERIGI = [15, 9, 21, 12, 17, 8], PUTAR = 82;
+  function buih(t) {
+    const A = 190, B = 382, tebal = (x) => Math.max(0, 1 - Math.abs(x - 286) / 96), y = (x) => muka('a2', x, t); let d = garisAir('a2', t, 0, A, B), x = B - 3, n = 0, sisa = PUTAR - ((t * 9) % PUTAR);
+    while (sisa >= GERIGI[n]) sisa -= GERIGI[n++ % 6];
+    let w = GERIGI[n % 6] - sisa; d += `L${x} ${(y(x) + 2).toFixed(1)}`;
+    while (x > A) { const e = Math.max(A, x - w), c = (x + e) / 2, k = tebal(c); d += `Q${c.toFixed(1)} ${(y(c) + 2 + (5 + w) * k).toFixed(1)} ${e.toFixed(1)} ${(y(e) + 1.5 + 4 * tebal(e)).toFixed(1)}`; x = e; w = GERIGI[++n % 6]; }
+    return d + 'Z';
+  }
+  const TEMPAT = [[280, 67, 5], [170, 55, 1], [64, 48, 0]], SERONG = [0.16, 0.2, -0.16];
+  const letak = (i, t) => { const x = TEMPAT[i][0], m = (muka('a2', x + 16, t) - muka('a2', x - 16, t)) / 32; return `translate(${x} ${(muka('a2', x, t) + TEMPAT[i][2]).toFixed(2)}) rotate(${(Math.atan(m) * 46 - (i ? 0 : 3) + Math.sin(t * 1.1 + i * 2) * 1.6).toFixed(2)})`; };
+  // panji berkibar; titik tiangnya dihitung dari sudut kamera yang sama dengan VIZ.perahu
+  function panji(i, t) {
+    const u = TEMPAT[i][1], a = Math.PI + SERONG[i], di = (x, y, z) => { const p = Math.cos(a) * x + Math.sin(a) * z, q = -Math.sin(a) * x + Math.cos(a) * z; return [p * u, -(Math.cos(0.2) * y - Math.sin(0.2) * q) * u]; };
+    const [x, y0] = di(0.74, 1.58, 0.1), y1 = di(0.74, 1.2, 0.1)[1], P = 0.48 * u, h = (y1 - y0) / 2, L = [], R = [];
+    for (let k = 0; k <= 6; k++) { const s = k / 6, e = Math.sin(s * 5 - t * 5) * 0.055 * u * s, px = (x - P * s).toFixed(1), my = y0 + h + e; L.push(`${px} ${(my - h * (1 - s)).toFixed(1)}`); R.unshift(`${px} ${(my + h * (1 - s)).toFixed(1)}`); }
+    return `M${L.join('L')}L${R.join('L')}Z`;
+  }
+  const camar = (t, k) => { const f = Math.sin(t * (5.2 + k) + k) * (Math.sin(t * 0.7 + k * 2) > -0.3 ? 1 : 0.15), w = [12, 9, 7][k], a = (-5 * f - 2).toFixed(1), b = (3.5 * f).toFixed(1); return `M${-w} ${b}Q${-w / 2} ${a} 0 0Q${w / 2} ${a} ${w} ${b}`; };
+  const terbang = (t, k) => { const p = 640, x = ((([330, 306, 120][k] + t * [15, 15, 11][k]) % p) + p) % p - 190; return `translate(${x.toFixed(1)} ${([112, 126, 98][k] + Math.sin(t * 0.8 + k) * 5).toFixed(1)})`; };
+  const BINTANG = [[196, 34, 1.6], [330, 22, 1.4], [112, 112, 1.3], [226, 66, 1.1], [262, 24, 1.2], [344, 74, 1.2], [180, 92, 1], [-60, 60, 1.6], [-120, 110, 1.2], [410, 70, 1.6], [470, 30, 1.3], [10, 118, 1]];
+  const PERCIK = [[206, 9], [216, 14], [232, 11], [262, 16], [300, 15], [330, 18], [346, 13], [358, 10], [116, 11], [106, 8], [14, 9], [200, 12], [318, 20], [246, 13]];
+  const kedip = (i, t) => (0.62 + 0.38 * Math.sin(t * (0.9 + (i % 4) * 0.35) + i * 1.9)).toFixed(2);
+  const sorot = (t) => { const a = t * 0.8, c = Math.cos(a); return [c.toFixed(3), (0.16 * Math.min(1, Math.max(0, Math.abs(c) - 0.25) / 0.4)).toFixed(3), Math.pow(Math.max(0, Math.abs(Math.sin(a)) - 0.55) / 0.45, 2).toFixed(2)]; };
+
   function ombak(T) {
     const K = [0, 1, 2].map((i) => (T[i] ? { gaya: Math.trunc(num(T[i].gaya)), aku: !!T[i].saya } : null)); let G = []; try { G = VIZ.perahu ? VIZ.perahu(K) : []; } catch (e) { G = []; }
     const kapal = (i) => {
-      const [x, u, r] = [[280, 67, -3], [170, 55, -20], [64, 48, -13]][i], b = airY(x) + [15, 11, 10][i];
-      const badan = G[i] ? `<image href="${G[i]}" x="${-1.3 * u}" y="${-2 * u}" width="${2.6 * u}" height="${2.3 * u}"/>`
+      const u = TEMPAT[i][1], kain = G[i] && T[i] && (!i || T[i].saya) ? `<path class="o-panji" data-i="${i}" d="${panji(i, 0)}" fill="${T[i].saya ? '#FF8A3D' : '#6FC4F0'}"/>` : '';
+      const badan = G[i] ? `${kain}<image href="${G[i]}" x="${-1.3 * u}" y="${-2 * u}" width="${2.6 * u}" height="${2.3 * u}"/>`
         : `${T[i] ? `<circle cy="${-0.95 * u}" r="${0.5 * u}" fill="#B9D8E8"/><svg x="${-0.45 * u}" y="${-1.25 * u}" width="${0.9 * u}" height="${0.9 * u}">${siluet(T[i].gaya)}</svg>` : ''}<g transform="scale(${u})"><path d="M-1-.6L-.5 0H.5L1-.6L.5-.42H-.5Z" fill="#fff"/><path d="M1-.6L.5-.42V0Z" fill="#D5E5EC"/></g>`;
-      return `<g transform="translate(${x} ${b.toFixed(1)}) rotate(${r})"><g class="pp-kapal k${i + 1}${T[i] ? '' : ' kosong'}">${badan}</g></g>`;
+      return `<g class="pp-kapal${T[i] ? '' : ' kosong'}" data-i="${i}" transform="${letak(i, 0)}">${badan}</g>`;
     };
-    const percik = (L) => L.map(([x, dy, r]) => `<circle cx="${x}" cy="${(airY(x) + dy).toFixed(1)}" r="${r}"/>`).join('');
-    // buih: jambul bergerigi di punggung ombak, tebal di puncak
-    let buih = garisAir(196, 372, 11, 2, 0), balik = ''; for (let x = 372, n = 0; x > 200; n++) { const w = [15, 9, 21, 12, 17, 8][n % 6], c = x - w / 2, k = Math.max(0, 1 - Math.abs(c - 284) / 92); x -= w; balik += `Q${c} ${(airY(c) + 12 + (6 + w) * k).toFixed(1)} ${x} ${(airY(x) + 12 + 4 * Math.max(0, 1 - Math.abs(x - 284) / 92)).toFixed(1)}`; } buih += balik + 'Z';
-    return `<svg class="pp-ombak" viewBox="0 0 354 400" aria-hidden="true">
-      <g fill="#fff"><circle cx="196" cy="34" r="1.6" opacity=".7"/><circle cx="330" cy="22" r="1.4" opacity=".6"/><circle cx="-60" cy="60" r="1.6" opacity=".6"/><circle cx="410" cy="70" r="1.6" opacity=".6"/><circle cx="112" cy="112" r="1.3" opacity=".6"/></g>
-      <g class="pp-sorot"><path d="M31 142L-190 92V178Z" fill="#FFE9B8" opacity=".1"/><path d="M31 142L560 62V204Z" fill="#FFE9B8" opacity=".1"/></g>
+    return `<svg class="pp-ombak" viewBox="0 0 354 400" aria-hidden="true" data-k="${esc(JSON.stringify(K))}">
+      <g fill="#fff">${BINTANG.map(([x, y, r], i) => `<circle class="o-bintang" cx="${x}" cy="${y}" r="${r}" opacity="${kedip(i, 0)}"/>`).join('')}</g>
+      <path class="o-jatuh" d="M0 0L34 -11" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="0"/>
+      <g class="o-sorot" transform="translate(31 142)"><path d="M0 0L-2600 -390V300Z" fill="#FFE9B8" opacity=".15"/><path d="M0 0L2600 -390V300Z" fill="#FFE9B8" opacity=".15"/></g>
       <path d="M-34 268Q-14 214 14 204Q32 196 50 206Q78 220 92 268Z" fill="#174F70"/>
-      <path d="M22 206L26 150H36L40 206Z" fill="#E4EFF4"/><path d="M23.3 188L24.5 171H37.500L38.700 188Z" fill="#D8353F"/><path d="M22.500 150H39.500V146H22.500ZM26 135Q31 128 36 135Z" fill="#E4EFF4"/><rect x="26" y="135" width="10" height="11" fill="#FFD98A"/>
-      <path d="M136 122q6-7 11 0q5-7 11 0M112 142q4-5 8 0q4-5 8 0" fill="none" stroke="#DCEBF2" stroke-width="2" stroke-linecap="round"/>
-      <g class="pp-arus a1">${lapis(-17, 5, 2, '#1C5F86')}<path d="${garisAir(-400, 760, -13, 5, 2)}" fill="none" stroke="#5FA3C4" stroke-width="1.5" stroke-dasharray="34 26 12 40"/></g>
+      <path d="M22 206L26 150H36L40 206Z" fill="#E4EFF4"/><path d="M23.3 188L24.5 171H37.5L38.7 188Z" fill="#D8353F"/><path d="M22.5 150H39.5V146H22.5ZM26 135Q31 128 36 135Z" fill="#E4EFF4"/><rect x="26" y="135" width="10" height="11" fill="#FFD98A"/><circle class="o-lampu" cx="31" cy="141" r="13" fill="#FFE9B8" opacity="0"/>
+      ${[0, 1, 2].map((k) => `<path class="o-camar" transform="${terbang(0, k)}" d="${camar(0, k)}" fill="none" stroke="#DCEBF2" stroke-width="${[2, 1.8, 1.5][k]}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}
+      <path class="o-a1" d="${lapis('a1', 0)}" fill="#1C5F86"/><path class="o-g1 o-alir" d="${garisAir('a1', 0, 5)}" fill="none" stroke="#5FA3C4" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="34 26 12 40"/>
+      <g class="o-ikan" opacity="0"><path d="M-10 0Q-2 -6 7 -1L13 -5Q12 0 13 5L7 1Q-2 6 -10 0Z" fill="#8FC3DC"/><circle cx="-6" cy="-.8" r=".9" fill="#0B3B58"/></g>
       ${kapal(2)}${kapal(1)}${kapal(0)}
-      <g class="pp-arus a2">${lapis(11, 2, 0, '#0A6A94')}<path d="${buih}" fill="#F4FAFC"/><path d="${garisAir(-420, 200, 11, 2, 0)}" fill="none" stroke="#F4FAFC" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="86 9 30 12 120 10"/><path d="${garisAir(368, 780, 11, 2, 0)}" fill="none" stroke="#F4FAFC" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="86 9 30 12"/><path d="${garisAir(-400, 760, 27, 2.5, 0.6)}" fill="none" stroke="#4B9BC0" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="38 64 14 90"/>
-      <g fill="#F4FAFC">${percik([[206, -4, 2.2], [214, 2, 1.5], [350, -8, 2.4], [358, 0, 1.6], [342, -16, 1.4], [116, 0, 2], [108, 5, 1.4], [224, -14, 1.3], [16, 2, 1.8], [10, -5, 1.2]])}</g></g>
-      <g class="pp-arus a3">${lapis(44, 3.5, 1.8, '#085A80')}</g></svg>`;
+      <path class="o-a2" d="${lapis('a2', 0)}" fill="#0A6A94"/><path class="o-g2" d="${garisAir('a2', 0)}" fill="none" stroke="#F4FAFC" stroke-width="2.4"/><path class="o-buih" d="${buih(0)}" fill="#F4FAFC"/><path class="o-g3 o-alir" d="${garisAir('a2', 0, 17)}" fill="none" stroke="#4B9BC0" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="38 24 14 36"/>
+      <g fill="#F4FAFC">${PERCIK.map(([x], i) => `<circle class="o-percik" cx="${x}" cy="${(muka('a2', x, 0) - 5 - (i % 3) * 4).toFixed(1)}" r="${1.2 + (i % 3) * 0.5}"/>`).join('')}</g>
+      <path class="o-a3" d="${lapis('a3', 0)}" fill="#085A80"/></svg>`;
+  }
+
+  // menggerakkan gambar dari ombak(); berhenti sendiri saat layarnya ditinggalkan, tidak kelihatan, atau gerak dimatikan
+  function ombakHidup(el) {
+    const S = el.querySelector('.pp-ombak'); if (!S || VIZ.diam()) return;
+    const q = (c) => S.querySelector('.' + c), qq = (c) => [...S.querySelectorAll('.' + c)], set = (e, n, v) => e.setAttribute(n, v);
+    const kapal = qq('pp-kapal'), pj = qq('o-panji'), bt = qq('o-bintang'), cm = qq('o-camar'), pc = qq('o-percik'), sr = [...q('o-sorot').children], a = ['a1', 'a2', 'a3'].map((n) => [n, q('o-' + n)]), g1 = q('o-g1'), g2 = q('o-g2'), g3 = q('o-g3'), bh = q('o-buih'), lp = q('o-lampu'), jt = q('o-jatuh'), ik = q('o-ikan');
+    // kayuhan dayung: beberapa pose difoto bergiliran supaya layar tidak tersendat, baru diputar setelah lengkap
+    const K = JSON.parse(S.dataset.k), POSE = [-1, -0.5, 0, 0.5, 1], F = [[], []]; let siap = false;
+    const foto = (n) => {
+      if (!S.isConnected) return; if (n === POSE.length) { siap = true; return; }
+      let G = []; try { G = VIZ.perahu(K, POSE[n]); } catch (e) { return; }
+      [1, 2].forEach((i) => { const im = kapal.find((k) => +k.dataset.i === i).querySelector('image'); if (!K[i] || !im || !G[i]) return; if (POSE[n] === 0) { F[i - 1][n] = im; return; } const c = im.cloneNode(); set(c, 'href', G[i]); set(c, 'visibility', 'hidden'); im.after(c); F[i - 1][n] = c; }); setTimeout(() => foto(n + 1), 60);
+    };
+    if ((K[1] || K[2]) && VIZ.perahu && kapal[0].querySelector('image')) setTimeout(() => foto(0), 500);
+    let tampak = true, raf = 0, lalu = 0, t = 0; const io = new IntersectionObserver((e) => { tampak = e[0].isIntersecting; if (tampak && !raf) { lalu = 0; raf = requestAnimationFrame(putar); } }); io.observe(S);
+    function putar(w) {
+      raf = 0; if (!S.isConnected) { io.disconnect(); return; } if (!tampak) return; raf = requestAnimationFrame(putar);
+      if (lalu && w - lalu < 30) return; t += lalu ? Math.min(0.1, (w - lalu) / 1000) : 0; lalu = w; // sekitar 30 gambar per detik, hemat baterai
+      a.forEach(([n, e]) => set(e, 'd', lapis(n, t))); set(g1, 'd', garisAir('a1', t, 5)); set(g2, 'd', garisAir('a2', t)); set(g3, 'd', garisAir('a2', t, 17)); set(bh, 'd', buih(t));
+      set(g1, 'stroke-dashoffset', (-t * 14).toFixed(1)); set(g3, 'stroke-dashoffset', (-t * 20).toFixed(1));
+      kapal.forEach((k) => set(k, 'transform', letak(+k.dataset.i, t))); pj.forEach((e) => set(e, 'd', panji(+e.dataset.i, t)));
+      if (siap) F.forEach((L, i) => { const s = Math.round((Math.sin(t * 2.6 + i * 1.7) + 1) * 2); L.forEach((e, n) => set(e, 'visibility', n === s ? 'visible' : 'hidden')); });
+      bt.forEach((e, i) => set(e, 'opacity', kedip(i, t))); cm.forEach((e, k) => { set(e, 'transform', terbang(t, k)); set(e, 'd', camar(t, k)); });
+      const [c, o, l] = sorot(t); set(sr[0].parentNode, 'transform', `translate(31 142) scale(${c} 1)`); sr.forEach((e) => set(e, 'opacity', o)); set(lp, 'opacity', (l * 0.55).toFixed(2));
+      pc.forEach((e, i) => { const [x, h] = PERCIK[i], u = (t / (1.5 + (i % 5) * 0.23) + i * 0.37) % 1; set(e, 'cx', (x + 9 * u).toFixed(1)); set(e, 'cy', (muka('a2', x, t) + 2 - 4 * h * u * (1 - u)).toFixed(1)); set(e, 'opacity', (1 - u * u).toFixed(2)); });
+      const j = (t % 11) - 4; set(jt, 'opacity', j > 0 && j < 0.9 ? Math.sin(j / 0.9 * Math.PI).toFixed(2) : 0); if (j > 0 && j < 0.9) set(jt, 'transform', `translate(${(300 - j * 95).toFixed(1)} ${(34 + j * 31).toFixed(1)})`);
+      const s = ((t + 5.5) % 8) / 1.15; set(ik, 'opacity', s < 1 ? 1 : 0); if (s < 1) set(ik, 'transform', `translate(${(134 - 34 * s).toFixed(1)} ${(muka('a2', 118, t) + 8 - 150 * s * (1 - s)).toFixed(1)}) rotate(${(48 - 96 * s).toFixed(1)})`);
+    }
   }
 
   function papan(d) {
@@ -125,5 +181,5 @@
       <div class="pp-sisi">${tamu}<div class="pp-hitung"><h3>${HITUNG[tab][0]}</h3>${HITUNG[tab][1]}</div><p class="pp-iseng redup kecil">Papan ini buat seru-seruan saja. Angkanya dikirim dari browser masing-masing, jadi bukan penilaian resmi.</p></div></div></section>`;
   }
 
-  Object.assign(VIZ, { menu, papan, juara, siluet });
+  Object.assign(VIZ, { menu, papan, ombakHidup, juara, siluet });
 })();
