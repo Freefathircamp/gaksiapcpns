@@ -185,6 +185,44 @@
   }
   const tanya = (j, t, ya, tidak) => lembar(`<h2>${esc(j)}</h2><p class="redup">${esc(t)}</p><div class="tumpuk" style="gap:8px"><button type="button" class="btn utama" data-v="ya">${esc(ya)}</button><button type="button" class="btn" data-v="">${esc(tidak || 'Batal')}</button></div>`);
 
+  // ---------- menu harian ----------
+  // Dibuat sekali per hari (tanggal WIB) dari area lemah, lalu tidak berubah sampai besok. Tiap jenis (j) cuma muncul sekali.
+  const hariWIB = (t) => new Date((t || Date.now()) + 7 * 36e5).toISOString().slice(0, 10);
+  const waktunya = () => Object.entries(ST.wrong).filter(([id, w]) => getQ(id) && Date.now() - w.ts > (w.b ? 3 : 0.8) * 864e5).sort((a, b) => a[1].ts - b[1].ts).map((x) => x[0]);
+  // akurasi ditarik ke 50% kalau datanya masih sedikit, supaya salah satu dari dua soal tidak langsung dicap terlemah
+  const terlemah = (arr) => arr.map((x) => ({ ...x, r: (x.c + 2) / (x.n + 4) })).sort((a, b) => a.r - b.r || a.n - b.n)[0];
+  function susunMenu() {
+    const item = [], sebab = (x, di) => (x.n >= 5 ? `Akurasi ${pct(x.c, x.n)}%, terlemah di ${di}` : x.n ? `Baru ${x.n} soal dikerjakan` : 'Belum pernah dikerjakan'), ganjil = Math.floor((Date.now() + 7 * 36e5) / 864e5) % 2;
+    const w = waktunya().length; if (w >= 3) item.push({ j: 'ulang', p: 'ulang', t: 'Ulangi soal salah', k: `${w} soal waktunya diulang`, n: Math.min(10, w), m: Math.min(10, w) });
+    const T = terlemah([...WEAK, ...Object.keys(CL).filter((c) => !WEAK.includes(c))].map((c) => ({ n: 0, c: 0, ...ST.cat['TIU:' + c], id: c })));
+    item.push({ j: 'tiu', p: 'tiu:' + T.id, t: NAMA[T.id] || CL[T.id], k: sebab(T, 'TIU'), n: 10, m: 12 });
+    const s = ganjil ? 'TWK' : 'TKP', G = {}; // TWK dan TKP bergantian tiap hari
+    bankWhere((q) => q.s === s).forEach((q) => { const g = subTopik(q), x = G[g] || (G[g] = { id: g, n: 0, c: 0, ada: 0 }), a = ST.ans[q.id]; x.ada++; if (a) { x.n += a.n; x.c += a.c; } });
+    const U = terlemah(Object.values(G)); if (U) item.push({ j: 'umum', p: `grp:${s}|${U.id}`, t: `${s}, ${U.id}`, k: sebab(U, s), n: Math.min(5, U.ada), m: 5 });
+    const K = {}; bankWhere((q) => q.j === 'SKB').forEach((q) => { K[q.s] = (K[q.s] || 0) + 1; });
+    const B = terlemah(Object.keys(K).map((id) => ({ n: 0, c: 0, ...ST.cat['SKB:' + id], id }))); if (B) item.push({ j: 'skb', p: 'skb:' + B.id, t: 'SKB, ' + B.id.split('/').join(', '), k: sebab(B, 'SKB'), n: Math.min(5, K[B.id]), m: 4 });
+    return { hari: hariWIB(), item };
+  }
+  function menu() { if (!ST.menu || ST.menu.hari !== hariWIB() || !Array.isArray(ST.menu.item)) {
+    ST.menu = susunMenu();
+    // cuma menu yang dititipkan, supaya tab lama yang baru dibuka lagi tidak menimpa progres yang lebih baru
+    try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); d.menu = ST.menu; localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* tetap jalan dari memori */ }
+  } return ST.menu; }
+  const menuLanjut = () => menu().item.findIndex((x) => !x.done);
+  function menuHtml() {
+    const M = menu(), T = ST.tos.filter((t) => t.type === 'skd' && serius(t)).pop(), h = T && Math.floor((Date.now() - T.ts) / 864e5), banyak = Object.values(ST.cat).reduce((a, x) => a + x.n, 0) >= 50;
+    return VIZ.menu({ item: M.item.map((x) => ({ t: x.t, k: x.k, n: x.n, mnt: x.m, done: !!x.done })), berikut: menuLanjut(), saran: !banyak || (SES && !SES.done && SES.kind === 'to') ? '' : !T ? 'Kamu belum pernah try out SKD lengkap.' : h > 7 ? `Sudah ${h} hari sejak try out SKD terakhir.` : '' });
+  }
+  function mulaiMenu(i) {
+    const M = menu(), x = M.item[i]; if (!x) return render();
+    const mn = { hari: M.hari, j: x.j };
+    if (SES && !SES.done && SES.menu && SES.menu.hari === M.hari && SES.menu.j === x.j) return go('#/sesi'); // lanjutkan yang tadi ditinggal
+    if (x.j !== 'ulang') return startPractice(x.p, x.n, 'belajar', mn);
+    let ids = waktunya(); if (!ids.length) ids = Object.keys(ST.wrong).filter((id) => getQ(id));
+    if (!ids.length) { x.done = 1; save(); toast('Antrean soal salah sudah kosong.'); return render(); }
+    newSession({ kind: 'review', title: 'Ulangi soal salah', ids: ids.slice(0, x.n), mode: 'belajar', menu: mn });
+  }
+
   // ---------- beranda ----------
   // Skor hanya dari kondisi ujian: TO SKD lengkap, atau mini TO yang jumlah soalnya sama dengan subtes aslinya.
   // Latihan tidak dipakai karena topiknya dipilih sendiri dan tanpa tekanan waktu.
@@ -231,7 +269,7 @@
     const S = SES && !SES.done ? SES : null, nj = S ? Object.keys(S.a).length : 0;
     const tgl = P.to && new Date(P.to.ts).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
     tulis(`<section class="tumpuk" style="gap:18px"><div class="tumpuk" style="gap:8px"><p class="redup" style="font-weight:600">${salam}, ${AKUN.info ? esc(AKUN.info.nama) : 'pejuang NIP'}${st > 1 ? `. ${st} hari beruntun` : ''}</p><h1>${h1}</h1></div>${ajakan()}
-      ${S ? `<div class="form" style="display:flex;align-items:center;gap:14px;padding:14px"><span class="teks" style="flex:1;min-width:0"><b style="font-size:17px">${esc(S.title)}</b><span class="redup kecil">${nj} dari ${S.ids.length} soal${S.kind === 'to' ? ', sisa ' + fmtTime(remaining()) : ''}</span><span class="rel" style="margin-top:8px"><i style="width:${pct(nj, S.ids.length)}%"></i></span></span><button type="button" class="btn utama" data-go="#/sesi">Lanjutkan</button></div>` : !Object.keys(ST.cat).length ? `<button type="button" class="btn utama" data-pr="tiu:deret">Coba 15 soal deret angka</button>` : ''}</section>
+      ${S ? `<div class="form" style="display:flex;align-items:center;gap:14px;padding:14px"><span class="teks" style="flex:1;min-width:0"><b style="font-size:17px">${esc(S.title)}</b><span class="redup kecil">${nj} dari ${S.ids.length} soal${S.kind === 'to' ? ', sisa ' + fmtTime(remaining()) : ''}</span><span class="rel" style="margin-top:8px"><i style="width:${pct(nj, S.ids.length)}%"></i></span></span><button type="button" class="btn utama" data-go="#/sesi">Lanjutkan</button></div>` : ''}</section>${menuHtml()}
       <section class="pita"><div class="judul" style="margin-bottom:18px"><h2>${!ada.length ? 'Skormu belum diukur' : P.satu ? 'Try out terakhir' : 'Skor try out terbaru'}</h2>${tgl && P.satu ? `<span style="color:var(--di-pita2)">${tgl}</span>` : ''}</div>
       ${ada.length ? `<div class="tiga">${VIZ.gauge('TWK', P.TWK, 150, 65)}${VIZ.gauge('TIU', P.TIU, 175, 80)}${VIZ.gauge('TKP', P.TKP, 225, 166)}</div>` : '<p style="color:var(--di-pita2)">Skor di sini cuma diambil dari try out, karena waktunya jalan dan soalnya campur seperti ujian asli. Akurasi latihan dipakai buat mencari area lemah.</p>'}
       ${catatan(P)}<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:22px">${P.satu ? `<p style="display:flex;align-items:baseline;gap:8px"><span class="ang" style="font-size:40px" data-naik="${P.TWK + P.TIU + P.TKP}">${P.TWK + P.TIU + P.TKP}</span><span style="color:var(--di-pita2)">total dari 550</span></p>` : ''}
@@ -241,6 +279,7 @@
       <section>${judul('Lanjut ke mana?')}<div class="form">${[['#/review', 'ulang', 'Ulangi soal salah', 'Keluar setelah benar dua kali', wq], ['#/to', 'jam', 'Try out baru', 'SKD 110 soal, SKB 100 soal', ''], ['#/bank', 'cari', 'Jelajah bank soal', 'Cari berdasarkan kata atau bagian', BANK.length]].map(([h, i, a, b, n]) => `<a class="baris" href="${h}">${ik(i)}<span class="teks"><b>${a}</b><span class="redup kecil">${b}</span></span>${n === '' ? '' : `<span class="ang" style="font-size:26px">${n}</span>`}</a>`).join('')}</div></section></div>`);
     if ($('#nanti')) $('#nanti').onclick = () => { if (AKUN.putus) { AKUN.lepas(); location.reload(); return; } ST.set.nanti = 1; save(); render(); };
     $$('[data-to]').forEach((b) => b.onclick = () => startTO(b.dataset.to));
+    $$('[data-menu]').forEach((b) => b.onclick = () => mulaiMenu(+b.dataset.menu)); $$('[data-menu-to]').forEach((b) => b.onclick = () => startTO(b.dataset.menuTo));
     if ($('#bh')) $('#bh').onclick = () => openHistory(ST.tos.indexOf(P.to));
   };
 
@@ -267,7 +306,7 @@
     $$('.tombol-n').forEach((b) => b.onclick = () => { set({ n: +b.dataset.n }); $$('.tombol-n').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
     $$('[data-p]').forEach((b) => b.onclick = () => startPractice(b.dataset.p, L0.n, L0.mode));
   };
-  function startPractice(pr, n, mode) {
+  function startPractice(pr, n, mode, mn) {
     const [kind, arg] = pr.split(':');
     let ids = [], title = '';
     if (kind === 'tiu') {
@@ -285,13 +324,13 @@
     else if (kind === 'skb') { title = 'SKB, ' + arg; ids = take(bankWhere((q) => q.s === arg), n).map((q) => q.id); }
     ids = ids.filter(Boolean);
     if (!ids.length) return toast('Soal untuk topik ini belum ada.');
-    newSession({ kind: 'latihan', title, ids, mode, min: mode === 'kuis' ? Math.ceil(ids.length * 1) : 0 });
+    newSession({ kind: 'latihan', title, ids, mode, min: mode === 'kuis' ? Math.ceil(ids.length * 1) : 0, menu: mn });
   }
 
   // ---------- sesi (latihan, review, TO) ----------
   async function newSession(o) {
     if (SES && !SES.done && SES.kind === 'to' && !(await tanya('Batalkan try out yang berjalan?', `${SES.title} belum selesai dan jawabannya akan hilang.`, 'Batalkan dan lanjut', 'Kembali'))) return;
-    SES = { kind: o.kind, type: o.type || null, title: o.title, ids: o.ids, i: 0, a: {}, rg: {}, t: {}, mode: o.mode || 'belajar', start: Date.now(), dur: o.min ? o.min * 60000 : 0, rec: {}, done: false };
+    SES = { kind: o.kind, type: o.type || null, title: o.title, ids: o.ids, i: 0, a: {}, rg: {}, t: {}, mode: o.mode || 'belajar', start: Date.now(), dur: o.min ? o.min * 60000 : 0, rec: {}, done: false, menu: o.menu };
     saveSes(); save();
     go('#/sesi');
   }
@@ -436,6 +475,7 @@
       ST.tos.push({ ts: SES.start, type: SES.type, title: SES.title, sc, pass, dur: Math.round((SES.end - SES.start) / 1000), n: SES.ids.length, right, kenal, rg: Object.keys(SES.rg).filter((i) => SES.rg[i]).map(Number), items: SES.ids.map((id, i) => [id, SES.a[i] == null ? -1 : SES.a[i], Math.round(SES.t[i] || 0)]) });
       if (ST.tos.length > 40) ST.tos.shift();
     }
+    if (SES.menu && ST.menu && ST.menu.hari === SES.menu.hari && Object.keys(SES.a).length >= SES.ids.length * 0.8) { const x = ST.menu.item.find((y) => y.j === SES.menu.j); if (x) x.done = 1; }
     save(); saveSes(); FHASIL = 'semua';
     go('#/sesi');
   }
@@ -458,7 +498,8 @@
     }
     const by = {}; semua.forEach((i) => { const q = getQ(SES.ids[i]); if (!q) return; const k = topikOf(q), b = by[k] || (by[k] = { s: sectionOf(q), n: 0, c: 0, p: 0 }); b.n++; b.p += pts(q, SES.a[i]); if (SES.a[i] != null && isOk(q, SES.a[i])) b.c++; });
     const rasio = (b) => (b.s === 'TKP' ? b.p / (b.n * 5) : b.c / b.n), tp = Object.entries(by).sort((a, b) => rasio(a[1]) - rasio(b[1])), wq = Object.keys(ST.wrong).length;
-    tulis(`<section class="pita">${atas}</section><div class="deret-tombol">${wq ? '<button type="button" class="btn utama" data-go="#/review">Ulangi soal salah</button>' : ''}<button type="button" class="btn" id="lagi">${SES.kind === 'to' ? 'Try out lagi' : 'Latihan lagi'}</button></div>
+    const mi = SES.menu ? menuLanjut() : -1;
+    tulis(`<section class="pita">${atas}</section><div class="deret-tombol">${mi >= 0 ? `<button type="button" class="btn utama" id="ml">Lanjut: ${esc(menu().item[mi].t)}</button>` : SES.menu ? '<button type="button" class="btn utama" data-go="#/">Menu hari ini beres</button>' : ''}${wq ? `<button type="button" class="btn${SES.menu ? '' : ' utama'}" data-go="#/review">Ulangi soal salah</button>` : ''}<button type="button" class="btn" id="lagi">${SES.kind === 'to' ? 'Try out lagi' : 'Latihan lagi'}</button></div>
       <div class="dua"><div class="tumpuk jauh"><section>${judul('Peta jawaban', skd || SES.dur ? lama + (SES.dur ? ' dari ' + Math.round(SES.dur / 60000) + ' menit' : '') : '')}${VIZ.peta(semua.map((i) => ({ st: stat(i), t: Math.round(SES.t[i] || 0) })), kelompok().map(([s, j]) => [s, j, R.cnt[s] ? detik(s) : '']))}</section>
       <section>${judul('Skor per topik', 'terlemah di atas')}<ol class="form" style="padding:4px 14px">${tp.map(([k, b]) => `<li class="topik" style="padding:11px 0"><span><b>${esc(k)}</b> <span class="redup kecil">${b.s}</span></span><span class="ang" style="font-size:21px">${b.s === 'TKP' ? (b.p / b.n).toFixed(1).replace('.', ',') : b.c + '/' + b.n}</span><span class="rel"><i style="width:${Math.round(rasio(b) * 100)}%"></i></span></li>`).join('')}</ol>${R.cnt.TKP ? '<p class="kecil redup" style="margin-top:10px">TKP ditulis sebagai rata-rata nilai, maksimal 5. Ambangnya setara 3,7. Nilai di bawah 4 masuk filter Salah.</p>' : ''}</section></div>
       <section style="min-width:0">${judul('Pembahasan')}<div id="daftar"></div></section></div>`);
@@ -476,6 +517,7 @@
     };
     daftar();
     $$('.peta .kena').forEach((b) => b.onclick = () => go('#/sesi/' + (+b.dataset.r + 1)));
+    if ($('#ml')) $('#ml').onclick = () => mulaiMenu(mi);
     $('#lagi').onclick = () => (SES.kind === 'to' && PACK[SES.type] ? startTO(SES.type) : go(SES.kind === 'review' ? '#/review' : '#/latihan'));
   }
   function showReview(i) {

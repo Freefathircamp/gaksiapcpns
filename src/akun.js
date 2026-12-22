@@ -49,6 +49,9 @@
       const x = p.wrong[id], y = (q.wrong || {})[id];
       if (y) o.wrong[id] = x.ts >= y.ts ? x : y; else if (!(((q.ans || {})[id] || {}).l > x.ts)) o.wrong[id] = x;
     }));
+    // menu harian: hari terbaru yang dipakai. Hari yang sama ikut daftar dari server, tanda selesainya digabung per jenis
+    const m = a.menu, n = b.menu;
+    if (m && n) o.menu = m.hari !== n.hari ? (m.hari > n.hari ? m : n) : { hari: n.hari, item: n.item.map((x) => (m.item.some((y) => y.j === x.j && y.done) ? Object.assign({}, x, { done: 1 }) : x)) };
     return o;
   }
 

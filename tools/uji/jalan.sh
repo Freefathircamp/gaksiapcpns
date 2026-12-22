@@ -1,10 +1,10 @@
 #!/bin/sh
-# Jalankan semua uji: sh tools/uji/jalan.sh [tryout generator kunci skor akun]
+# Jalankan semua uji: sh tools/uji/jalan.sh [tryout generator kunci skor menu akun]
 # Butuh: python3 + playwright (chromium) + pillow, node, terser. WRANGLER bisa menunjuk ke wrangler yang sudah terpasang.
 set -e
 cd "$(dirname "$0")/../.."; AKAR=$PWD
 export UJI_OUT="${UJI_OUT:-/tmp/gsc-uji}" WRANGLER_SEND_METRICS=false CI=1
-W="${WRANGLER:-npx --yes wrangler}"; DAFTAR="${*:-tryout generator kunci skor akun}"
+W="${WRANGLER:-npx --yes wrangler}"; DAFTAR="${*:-tryout generator kunci skor menu akun}"
 mkdir -p "$UJI_OUT"; sh tools/build.sh
 PS=""; PW=""
 beres(){ [ -z "$PS" ] || kill $PS 2>/dev/null || true; [ -z "$PW" ] || { pkill -P $PW 2>/dev/null || true; kill $PW 2>/dev/null || true; }; }
