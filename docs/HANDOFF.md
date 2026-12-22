@@ -9,7 +9,8 @@ Ditulis 22 Desember 2026. Aturan umum ada di `CLAUDE.md`.
 - Susunan laptop ada di akhir `src/gaya.css`: `.kolom` hilang di HP dan urutannya dari `u1`..`u6`; di laptop (1080px ke atas) tiap kolom mengalir sendiri.
 - `0002_papan.sql` sudah diterapkan ke D1 asli lewat API. Catatan `d1_migrations` di sana **tidak ada**, jadi jangan jalankan `wrangler d1 migrations apply --remote` begitu saja: 0002 akan gagal karena kolomnya sudah ada. Migrasi berikutnya jalankan berkasnya saja: `npx wrangler d1 execute gaksiapcpns --remote --file server/migrations/NAMA.sql`.
 - Ruang 3D baru diuji di Chromium komputer, belum di HP sungguhan. Pendaftaran di situs yang tayang juga belum pernah diuji dari sini.
-- Sudah tayang dengan izin pemilik, 22 Desember 2026 (`skd-v10`): tiga teratas di papan jadi potret bertiga lipat tangan (`VIZ.bertiga` di `ruang.js`, pose pilihan pemilik), "Ingat saya" di halaman masuk, dan tawaran "Versi baru siap" (`#versi`, ditahan selama ada sesi soal yang terbuka).
+- Sudah tayang dengan izin pemilik, 22 Desember 2026 (`skd-v10`): "Ingat saya" di halaman masuk, dan tawaran "Versi baru siap" (`#versi`, ditahan selama ada sesi soal yang terbuka).
+- **Belum tayang, menunggu izin pemilik** (`skd-v11`): tiga teratas naik perahu kertas di atas ombak, menggantikan pose lipat tangan bertiga. Perahu dan orangnya difoto dari model 3D (`VIZ.perahu` di `ruang.js`), laut dan mercusuarnya SVG (`ombak` di `papan.js`), nama memakai margin persen supaya selalu di bawah perahunya.
 - "Ingat saya" dimatikan = kue tanpa `Max-Age` bertanda `s` di ujung nilainya, tanpa kolom baru di D1. Saat browser dibuka lagi, `AKUN.siap()` membersihkan data akun di perangkat, kecuali ada progres yang belum terkirim. Browser yang disetel memulihkan tab bisa ikut memulihkan kuenya.
 
 Permintaan pemilik: "boleh yang no 1 dan no 3. sekalian pengen ganti/nambah visualisasi ruangan dong, yang lebih menarik tapi gak alay. terus biar compe ada leaderboard?"

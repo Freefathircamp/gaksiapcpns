@@ -60,6 +60,11 @@
         [[-a, -b, 0, 1], [a, -b, 1, 1], [a, b, 1, 0], [-a, b, 0, 0]].forEach(([x, y, s, t]) => titik([c[0] + x, c[1] + y, c[2]], [0, 0, 1], C, 1, uv && [uv[0] + s * uv[2], uv[1] + t * uv[3]]));
         ix.push(d, d + 1, d + 2, d, d + 2, d + 3); return o;
       },
+      segi(q, warna) { // bidang datar terlipat, sisi depannya menghadap -z
+        const C = hex(warna), d = p.length / 3, a = q[0], b = q[1], c = q[2], u = b.map((v, i) => v - a[i]), v = c.map((x, i) => x - a[i]);
+        let N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = (hypot(...N) || 1) * (N[2] > 0 ? -1 : 1); N = N.map((x) => x / l);
+        q.forEach((t) => titik(t, N, C)); for (let i = 1; i < q.length - 1; i++) ix.push(d, d + i, d + i + 1); return o;
+      },
       noda(c, rx, rz, warna, a, isi) { // lingkaran lembut di lantai: bayangan atau cahaya
         const C = hex(warna), S = 28, d = titik(c, [0, 1, 0], C, a), m = isi || 0;
         for (let j = 0; j <= S; j++) { const t = j / S * 2 * PI; titik([c[0] + cos(t) * rx * m, c[1], c[2] + sin(t) * rz * m], [0, 1, 0], C, a); titik([c[0] + cos(t) * rx, c[1], c[2] + sin(t) * rz], [0, 1, 0], C, 0); }
@@ -344,30 +349,46 @@
     for (let i = 0; i < 6; i++) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const b = m.buat(orang(i, i)); m.gambar(b, taruh(0, 0, 0, PI * (i === 3 ? 0.62 : 0.85))); h.push(cv.toDataURL()); }
     const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return h;
   }
-  // tiga teratas di papan peringkat: berdiri rapat sambil melipat tangan. K = gaya peringkat 1, 2, 3 (boleh kurang dari tiga)
-  function lipatTangan(g, k) {
+  // tiga teratas di papan peringkat, masing-masing di perahu kertasnya. Semua model menghadap -z, lalu diputar ke penonton
+  function penumpang(g, k, dayung) { // dayung: 0 = melipat tangan, 1 atau -1 = mendayung di sisi itu
     const b = Bentuk(), kl = KULIT[k % 3], y = 1.36, bj = g === 1 ? '#3E8FBA' : '#F3F8FA';
-    [1, -1].forEach((s) => {
-      const siku = [s * 0.345, 0.755, -0.17], ujung = s > 0 ? [-0.15, 0.875, -0.335] : [0.13, 0.795, -0.375];
+    const lengan2 = (s, siku, ujung) => {
       b.batang([s * 0.245, 0.97, 0], siku, 0.088, bj);
       if (g === 1) b.batang(siku, ujung, 0.073, bj); else { const m = siku.map((v, i) => v + (ujung[i] - v) * 0.28); b.batang(siku, m, 0.086, bj).batang(m, ujung, 0.064, kl); }
-      b.bola(ujung.map((v, i) => v + (ujung[i] - siku[i]) * 0.12), [0.082, 0.068, 0.068], kl, 14);
-      b.batang([s * 0.12, 0.57, 0], [s * 0.15, 0.12, 0], 0.1, '#24465C').bola([s * 0.155, 0.07, -0.05], [0.095, 0.075, 0.15], '#F4F8FA', 14);
-      b.batang([s * 0.08, y + 0.066, -0.322], [s * 0.155, y + 0.066, -0.304], 0.011, g === 4 ? '#4A3226' : '#22313B');
-    });
+      b.bola(ujung.map((v, i) => v + (ujung[i] - siku[i]) * 0.12), dayung ? 0.085 : [0.082, 0.068, 0.068], kl, 14);
+    };
+    if (dayung) {
+      const d = dayung, A = [-d * 0.2, 1.0, -0.42], B = [d * 0.92, 0.3, -0.62], di = (t) => A.map((v, i) => v + (B[i] - v) * t);
+      b.batang(A, B, 0.03, '#C49A6C').bola(A, 0.05, '#C49A6C', 10).batang(di(0.92), di(1.2), 0.085, '#D9B48C');
+      lengan2(-d, [-d * 0.36, 0.76, -0.16], di(0.08)); lengan2(d, [d * 0.4, 0.78, -0.2], di(0.42));
+    } else [1, -1].forEach((s) => lengan2(s, [s * 0.345, 0.755, -0.17], s > 0 ? [-0.15, 0.875, -0.335] : [0.13, 0.795, -0.375]));
+    [1, -1].forEach((s) => b.batang([s * 0.08, y + 0.066, -0.322], [s * 0.155, y + 0.066, -0.304], 0.011, g === 4 ? '#4A3226' : '#22313B'));
     const S = [[-0.052, -0.118], [-0.018, -0.137], [0.022, -0.136], [0.058, -0.108]].map(([x, h]) => [x, y + h, -0.327 + abs(h + 0.03) * 0.2]); for (let i = 0; i < 3; i++) b.batang(S[i], S[i + 1], 0.0085, '#8A4B3C');
-    b.bubut([0, 0.5, 0], [[0.02, 0], [0.24, 0.01], [0.26, 0.05], [0.25, 0.12]], '#24465C', 0.82);
     return b.hasil();
   }
-  const TIGA = {};
-  function bertiga(K) {
-    const id = K.join(); if (TIGA[id] != null) return TIGA[id];
-    const W = 920, H = 640, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const gl = cv.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: true }); if (!gl) return (TIGA[id] = '');
+  function perahuKertas(panji) {
+    const b = Bentuk(), g = '#C9DBE4', L = [];
+    const H = [1.06, 0.62, 0], E = [-1.06, 0.62, 0], ka = [0.52, 0, -0.16], ki = [-0.52, 0, -0.16], ta = [0.5, 0.4, -0.44], ti = [-0.5, 0.4, -0.44], tb = [0.5, 0.4, 0.44], tc = [-0.5, 0.4, 0.44];
+    b.segi([E, tc, tb, H], '#B7CCD7').segi([tc, tb, [0.5, 0, 0.16], [-0.5, 0, 0.16]], '#B7CCD7');
+    b.nyala(0.72).segi([ki, ka, ta, ti], '#FFFFFF').segi([ka, H, ta], '#D3E4EC').segi([ki, ti, E], '#EDF5F8').segi([[-0.5, 0.4, -0.44], [0.5, 0.4, -0.44], [0, 0.07, -0.235]], '#EAF3F7').nyala(0);
+    L.push([E, ti], [ti, ta], [ta, H], [ka, ta], [ki, ti], [ti, [0, 0.07, -0.24]], [ta, [0, 0.07, -0.24]]); L.forEach(([p, q]) => b.batang(p, q, 0.009, g));
+    if (panji) b.batang([0.72, 0.5, 0.1], [0.72, 1.62, 0.1], 0.022, '#F4F8FA').bola([0.72, 1.65, 0.1], 0.04, '#F4F8FA', 10).segi([[0.74, 1.58, 0.1], [0.74, 1.2, 0.1], [1.2, 1.42, 0.02]], panji);
+    return b.hasil();
+  }
+  const KAPAL = {};
+  // K = [{gaya, aku} atau null (perahu kosong), ...] urut peringkat -> [gambar, ...]. Satuan gambarnya 2.6 x 2.3, lunas di 0.3 dari bawah
+  function perahu(K) {
+    const nama = K.map((q, i) => (q ? [i, q.gaya, q.aku ? 1 : 0].join() : 'kosong' + i)); if (nama.every((n) => KAPAL[n])) return nama.map((n) => KAPAL[n]);
+    const W = 624, H = 552, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const gl = cv.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: true }); if (!gl) return [];
     const m = mesin(gl), t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(3)); gl.viewport(0, 0, W, H); gl.uniform1f(m.uG, 0);
-    const k = 1 / 0.86, VP = kali(new Float32Array([k * H / W, 0, 0, 0, 0, k, 0, 0, 0, 0, -0.2, 0, 0, -1.2 * k, 0, 1]), putarX(0.07)); gl.uniformMatrix4fv(m.uVP, false, VP); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const T = K.length === 1 ? [[0, 0, 0.06, 1.07]] : K.length === 2 ? [[-0.36, 0.3, -0.16, 1.08], [0.4, -0.1, 0.2, 1]] : [[0, 0.6, 0.05, 1.07], [-0.74, -0.1, -0.2, 0.99], [0.74, -0.1, 0.24, 0.96]];
-    K.forEach((g, i) => { const n = GAYA[g] ? +g : 0, M = taruh(T[i][0], 0, T[i][1], PI - T[i][2], T[i][3]); m.gambar(m.buat(orang(n, n)), M); m.gambar(m.buat(lipatTangan(n, n)), M); });
-    TIGA[id] = cv.toDataURL(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return TIGA[id];
+    gl.uniformMatrix4fv(m.uVP, false, kali(new Float32Array([1 / 1.3, 0, 0, 0, 0, 1 / 1.15, 0, 0, 0, 0, -0.2, 0, 0, -0.85 / 1.15, 0, 1]), putarX(0.2))); gl.clearColor(0, 0, 0, 0);
+    K.forEach((q, i) => {
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const M = taruh(0, 0, 0, PI + [0.16, 0.2, -0.16][i]);
+      m.gambar(m.buat(perahuKertas(q && (i === 0 || q.aku) ? (q.aku ? '#FF8A3D' : '#6FC4F0') : null)), M);
+      if (q) { const n = GAYA[q.gaya] ? +q.gaya : 0, O = kali(M, taruh(0, -0.3, 0, [0.06, 0.05, -0.05][i])); m.gambar(m.buat(orang(n, n)), O); m.gambar(m.buat(penumpang(n, n, [0, 1, -1][i])), O); }
+      KAPAL[nama[i]] = cv.toDataURL();
+    });
+    const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return nama.map((n) => KAPAL[n]);
   }
   function gaya(i) {
     const n = GAYA[i] ? +i : 0; if (!FOTO) try { FOTO = foto(); } catch (e) { FOTO = []; }
@@ -377,5 +398,5 @@
     const n = max(1, jumlah | 0); if (n < 2) return '';
     return `<div class="tab" role="group" aria-label="Pilih ruang ujian">${Array.from({ length: n }, (_, i) => `<button type="button" data-ruang="${i + 1}" aria-pressed="${i + 1 === aktif}">Ruang ${i + 1}</button>`).join('')}</div>`;
   }
-  Object.assign(window.VIZ, { ruangHidup, ruangTab, gaya, bertiga, GAYA });
+  Object.assign(window.VIZ, { ruangHidup, ruangTab, gaya, perahu, GAYA });
 })();

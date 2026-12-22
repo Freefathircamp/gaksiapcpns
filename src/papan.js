@@ -59,10 +59,33 @@
     return `<div class="form pj">${T.length ? `<ol>${T.map((x) => brs(x, x.saya)).join('')}${aku && !T.some((x) => x.saya) ? brs(aku, true) : ''}</ol>` : ''}${ket}<button type="button" class="baris pj-buka" data-go="#/papan"><b>Lihat papan lengkap</b>${VIZ.ik('kanan')}</button></div>`;
   }
 
-  // potret bertiga dari ruang.js; tanpa WebGL cukup potret kecil berjejer
-  function fotoTiga(T) {
-    let src = ''; try { src = VIZ.bertiga ? VIZ.bertiga(T.map((x) => num(x.gaya))) : ''; } catch (e) { src = ''; }
-    return src ? `<img class="pp-foto" src="${src}" alt="" width="920" height="640">` : `<div class="pp-foto pp-jejer n${T.length}">${T.map((x) => orang(x.gaya)).join('')}</div>`;
+  // tiga teratas di atas ombak: makin tinggi peringkatnya, makin dekat ke puncak. Gambar 354 satuan lebar, ombaknya menerus ke kiri kanan
+  const TITIK = [[-420, 262, 0.05], [-150, 288, 0], [-20, 284, -0.08], [64, 268, -0.28], [170, 226, -0.5], [280, 166, 0], [400, 226, 0.45], [560, 262, 0], [800, 230, -0.1]];
+  const airY = (x) => { let i = 0; while (i < TITIK.length - 2 && x > TITIK[i + 1][0]) i++; const [a, p, m] = TITIK[i], [b, q, n] = TITIK[i + 1], h = b - a, t = (x - a) / h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * p + (t3 - 2 * t2 + t) * h * m + (3 * t2 - 2 * t3) * q + (t3 - t2) * h * n; };
+  const garisAir = (a, b, dy, am, ph) => { let d = ''; for (let x = a; x <= b; x += 5) d += `${d ? 'L' : 'M'}${x} ${(airY(x) + dy + Math.sin(x / 19 + ph) * am).toFixed(1)}`; return d; };
+  const lapis = (dy, am, ph, c) => `<path d="${garisAir(-420, 780, dy, am, ph)}V900H-420Z" fill="${c}"/>`;
+  function ombak(T) {
+    const K = [0, 1, 2].map((i) => (T[i] ? { gaya: Math.trunc(num(T[i].gaya)), aku: !!T[i].saya } : null)); let G = []; try { G = VIZ.perahu ? VIZ.perahu(K) : []; } catch (e) { G = []; }
+    const kapal = (i) => {
+      const [x, u, r] = [[280, 67, -3], [170, 55, -20], [64, 48, -13]][i], b = airY(x) + [15, 11, 10][i];
+      const badan = G[i] ? `<image href="${G[i]}" x="${-1.3 * u}" y="${-2 * u}" width="${2.6 * u}" height="${2.3 * u}"/>`
+        : `${T[i] ? `<circle cy="${-0.95 * u}" r="${0.5 * u}" fill="#B9D8E8"/><svg x="${-0.45 * u}" y="${-1.25 * u}" width="${0.9 * u}" height="${0.9 * u}">${siluet(T[i].gaya)}</svg>` : ''}<g transform="scale(${u})"><path d="M-1-.6L-.5 0H.5L1-.6L.5-.42H-.5Z" fill="#fff"/><path d="M1-.6L.5-.42V0Z" fill="#D5E5EC"/></g>`;
+      return `<g transform="translate(${x} ${b.toFixed(1)}) rotate(${r})"><g class="pp-kapal k${i + 1}${T[i] ? '' : ' kosong'}">${badan}</g></g>`;
+    };
+    const percik = (L) => L.map(([x, dy, r]) => `<circle cx="${x}" cy="${(airY(x) + dy).toFixed(1)}" r="${r}"/>`).join('');
+    // buih: jambul bergerigi di punggung ombak, tebal di puncak
+    let buih = garisAir(196, 372, 11, 2, 0), balik = ''; for (let x = 372, n = 0; x > 200; n++) { const w = [15, 9, 21, 12, 17, 8][n % 6], c = x - w / 2, k = Math.max(0, 1 - Math.abs(c - 284) / 92); x -= w; balik += `Q${c} ${(airY(c) + 12 + (6 + w) * k).toFixed(1)} ${x} ${(airY(x) + 12 + 4 * Math.max(0, 1 - Math.abs(x - 284) / 92)).toFixed(1)}`; } buih += balik + 'Z';
+    return `<svg class="pp-ombak" viewBox="0 0 354 400" aria-hidden="true">
+      <g fill="#fff"><circle cx="196" cy="34" r="1.6" opacity=".7"/><circle cx="330" cy="22" r="1.4" opacity=".6"/><circle cx="-60" cy="60" r="1.6" opacity=".6"/><circle cx="410" cy="70" r="1.6" opacity=".6"/><circle cx="112" cy="112" r="1.3" opacity=".6"/></g>
+      <g class="pp-sorot"><path d="M31 142L-190 92V178Z" fill="#FFE9B8" opacity=".1"/><path d="M31 142L560 62V204Z" fill="#FFE9B8" opacity=".1"/></g>
+      <path d="M-34 268Q-14 214 14 204Q32 196 50 206Q78 220 92 268Z" fill="#174F70"/>
+      <path d="M22 206L26 150H36L40 206Z" fill="#E4EFF4"/><path d="M23.3 188L24.5 171H37.500L38.700 188Z" fill="#D8353F"/><path d="M22.500 150H39.500V146H22.500ZM26 135Q31 128 36 135Z" fill="#E4EFF4"/><rect x="26" y="135" width="10" height="11" fill="#FFD98A"/>
+      <path d="M136 122q6-7 11 0q5-7 11 0M112 142q4-5 8 0q4-5 8 0" fill="none" stroke="#DCEBF2" stroke-width="2" stroke-linecap="round"/>
+      <g class="pp-arus a1">${lapis(-17, 5, 2, '#1C5F86')}<path d="${garisAir(-400, 760, -13, 5, 2)}" fill="none" stroke="#5FA3C4" stroke-width="1.5" stroke-dasharray="34 26 12 40"/></g>
+      ${kapal(2)}${kapal(1)}${kapal(0)}
+      <g class="pp-arus a2">${lapis(11, 2, 0, '#0A6A94')}<path d="${buih}" fill="#F4FAFC"/><path d="${garisAir(-420, 200, 11, 2, 0)}" fill="none" stroke="#F4FAFC" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="86 9 30 12 120 10"/><path d="${garisAir(368, 780, 11, 2, 0)}" fill="none" stroke="#F4FAFC" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="86 9 30 12"/><path d="${garisAir(-400, 760, 27, 2.5, 0.6)}" fill="none" stroke="#4B9BC0" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="38 64 14 90"/>
+      <g fill="#F4FAFC">${percik([[206, -4, 2.2], [214, 2, 1.5], [350, -8, 2.4], [358, 0, 1.6], [342, -16, 1.4], [116, 0, 2], [108, 5, 1.4], [224, -14, 1.3], [16, 2, 1.8], [10, -5, 1.2]])}</g></g>
+      <g class="pp-arus a3">${lapis(44, 3.5, 1.8, '#085A80')}</g></svg>`;
   }
 
   function papan(d) {
@@ -79,8 +102,8 @@
       : `<p>${tab === 'to' ? 'Total try out SKD,<br>skala 0 sampai 550' : 'Hari latihan<br>tanpa bolong'}</p>`;
     const KOSONG = { poin: ['Belum ada yang punya poin', 'Papan minggu ini masih kosong. Satu sesi latihan sudah cukup buat mengisi tempat pertama.'], to: ['Belum ada yang ikut', 'Papan ini baru terisi kalau ada yang memilih menampilkan skornya.'], runtun: ['Belum ada yang beruntun', 'Latihan hari ini, lanjut besok, dan namamu muncul di sini.'] }[tab];
     const ajak = !d.akun ? '' : tab === 'to' ? (d.ikutTo ? '<button type="button" class="btn putih lebar" data-go="#/to">Pilih try out</button>' : '') : '<button type="button" class="btn putih lebar" data-go="#/latihan">Mulai latihan</button>';
-    const pita = `<div class="pita pp-pita"><div class="pp-kepala">${kepala}</div>${R.length
-      ? `${fotoTiga(atas)}<ol class="pp-tiga n${atas.length}">${atas.map((x) => `<li${x.saya ? ' class="pp-saya"' : ''}>${pos(x.pos)}${nama(x)}${nilai(x.nilai)}</li>`).join('')}</ol>`
+    const pita = `<div class="pita pp-pita${R.length ? ' pp-malam' : ''}"><div class="pp-kepala">${kepala}</div>${R.length
+      ? `<div class="pp-laut">${ombak(atas)}<ol class="pp-tiga">${[0, 1, 2].map((i) => { const x = atas[i]; return x ? `<li${x.saya ? ' class="pp-saya"' : ''}>${pos(x.pos)}${nama(x)}${nilai(x.nilai)}</li>` : '<li class="pp-lowong">Perahu ini masih kosong</li>'; }).join('')}</ol></div>`
       : `<div class="pp-kosong"><div class="pp-lajur" aria-hidden="true"><span class="ang">1</span><i></i><span class="ang">2</span><i></i><span class="ang">3</span><i></i></div><h2>${KOSONG[0]}</h2><p>${KOSONG[1]}</p>${ajak}</div>`}</div>`;
 
     // posisi sendiri: baris tersemat kalau di luar 10 besar, atau ajakan kalau belum masuk papan
