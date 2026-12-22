@@ -10,6 +10,18 @@ const acak = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 const pilih = (a) => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length];
 const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 const namaBaru = () => `${pilih(HEWAN)} ${pilih(SIFAT)} ${10 + (crypto.getRandomValues(new Uint8Array(1))[0] % 90)}`;
+// nama pilihan sendiri tampil ke umum, jadi disaring. BAGIAN: dicari di mana saja; UTUH: hanya kalau berdiri sebagai satu kata.
+const BAGIAN = 'kontol memek ngentot ngewe bangsat bajingan anjing anjir goblok tolol jembut pepek itil pelacur lonte perek jablay kampret keparat fuck bitch nigger porn bokep hitler'.split(' ');
+const UTUH = 'asu babi tai titit toket sange coli kimak puki pukimak dick cunt shit sex seks nazi admin administrator moderator official resmi panitia bkn bps menpan menpanrb panrb kemenpan'.split(' ');
+function cekNama(x) {
+  const n = String(x || '').normalize('NFKC').replace(/\s+/g, ' ').trim();
+  if (n.length < 3 || n.length > 20) throw new Galat(400, 'Nama harus 3 sampai 20 karakter.');
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} ._'-]*$/u.test(n) || !/\p{L}/u.test(n)) throw new Galat(400, 'Nama cuma boleh huruf, angka, spasi, titik, strip, dan garis bawah.');
+  if (/\.(com|id|net|org|xyz|io|me|co)\b|www\.|\d{8,}/i.test(n)) throw new Galat(400, 'Jangan pakai tautan atau nomor telepon sebagai nama.');
+  const k = n.toLowerCase().replace(/[013457]/g, (c) => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' }[c])), rapat = k.replace(/[^\p{L}]/gu, '').replace(/(.)\1+/gu, '$1');
+  if (BAGIAN.some((b) => rapat.includes(b.replace(/(.)\1+/g, '$1'))) || k.split(/[^\p{L}]+/u).some((w) => UTUH.includes(w)) || UTUH.includes(rapat)) throw new Galat(400, 'Nama itu tidak bisa dipakai. Coba yang lain.');
+  return n;
+}
 const tanggalWIB = (t) => new Date(t + 7 * 36e5).toISOString().slice(0, 10);
 
 // Kata sandi sudah diperberat 210 ribu putaran di browser, jadi server tidak pernah menerima sandi aslinya.
@@ -121,6 +133,11 @@ const RUTE = {
   'PATCH saya': async (req, env) => {
     const a = await wajib(req, env), d = await badan(req);
     if (d.acak) await env.DB.prepare('UPDATE akun SET nama = ? WHERE id = ?').bind(namaBaru(), a.id).run();
+    else if (d.nama !== undefined) {
+      const n = cekNama(d.nama); await batasi(env, 'nama|' + a.id, 20, HARI);
+      if (await env.DB.prepare('SELECT 1 FROM akun WHERE lower(nama) = lower(?) AND id <> ?').bind(n, a.id).first()) throw new Galat(409, 'Nama itu sudah dipakai orang lain.');
+      await env.DB.prepare('UPDATE akun SET nama = ? WHERE id = ?').bind(n, a.id).run();
+    }
     if (typeof d.tampil === 'boolean') await env.DB.prepare('UPDATE akun SET tampil = ? WHERE id = ?').bind(d.tampil ? 1 : 0, a.id).run();
     RUANG = null;
     return balas({ akun: profil(await env.DB.prepare('SELECT * FROM akun WHERE id = ?').bind(a.id).first()) });

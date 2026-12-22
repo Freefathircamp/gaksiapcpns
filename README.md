@@ -16,7 +16,7 @@ Web latihan SKD dan SKB CPNS (Pranata Komputer BPS). Bisa dipakai tanpa akun, at
 - Email dan kata sandi, tanpa verifikasi dan tanpa pemulihan sandi.
 - Kata sandi diperberat dengan PBKDF2 di browser, lalu di-hash lagi dengan garam di server. Sandi asli tidak pernah dikirim.
 - Akun yang 5 hari tidak aktif dihapus oleh tugas terjadwal tiap jam. Lamanya diatur `MAKS_DIAM` di `server/index.js`.
-- Ruang ujian hanya menampilkan nama samaran, nomor kursi, jumlah soal, dan hari beruntun.
+- Ruang ujian hanya menampilkan nama (samaran acak atau pilihan sendiri yang sudah disaring `cekNama`), nomor kursi, jumlah soal, dan hari beruntun.
 
 ## Coba di komputer sendiri
 
