@@ -5,7 +5,7 @@ Ditulis 22 Desember 2026. Aturan umum ada di `CLAUDE.md`.
 ## Posisi
 
 - Keempat fitur (soal TWK/TKP, menu harian, ruang ujian 3D, papan peringkat) sudah digabung ke `main` dengan izin pemilik, 22 Desember 2026.
-- Menunggu izin tayang di branch ini: rapian tampilan laptop, kartu papan peringkat di Beranda (`VIZ.juara`), dan dua perbaikan bug (menu dari bank kosong, layar dinding ruang).
+- Sudah tayang dengan izin pemilik, 22 Desember 2026: rapian tampilan laptop, kartu papan peringkat di Beranda (`VIZ.juara`), dan dua perbaikan bug (menu dari bank kosong, layar dinding ruang).
 - Susunan laptop ada di akhir `src/gaya.css`: `.kolom` hilang di HP dan urutannya dari `u1`..`u6`; di laptop (1080px ke atas) tiap kolom mengalir sendiri.
 - `0002_papan.sql` sudah diterapkan ke D1 asli lewat API. Catatan `d1_migrations` di sana **tidak ada**, jadi jangan jalankan `wrangler d1 migrations apply --remote` begitu saja: 0002 akan gagal karena kolomnya sudah ada. Migrasi berikutnya jalankan berkasnya saja: `npx wrangler d1 execute gaksiapcpns --remote --file server/migrations/NAMA.sql`.
 - Ruang 3D baru diuji di Chromium komputer, belum di HP sungguhan. Pendaftaran di situs yang tayang juga belum pernah diuji dari sini.
