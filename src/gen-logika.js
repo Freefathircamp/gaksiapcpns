@@ -80,7 +80,11 @@
       const o = pack(r, correct, wrong, fmt);
       if (!o) continue;
       const stem = `<ol class="cons">${prem.map((p) => `<li>${esc(SENT[p.f](T[p.a], T[p.b]))}.</li>`).join('')}</ol><p>Kesimpulan yang <b>pasti benar</b> adalah...</p>`;
-      let e = '<p><b>Ubah tiap premis menjadi gambar himpunan:</b></p><ul>' + prem.map((p) => `<li>${esc(SENT[p.f](T[p.a], T[p.b]))} → ${esc(REL[p.f](T[p.a], T[p.b]))}.</li>`).join('') + '</ul>';
+      const sh = [], xs = [];
+      for (let rg = 1; rg < 8; rg++) if (prem.some((p) => (p.f === 'A' && (rg >> p.a) & 1 && !((rg >> p.b) & 1)) || (p.f === 'E' && (rg >> p.a) & 1 && (rg >> p.b) & 1))) sh.push(rg);
+      prem.forEach((p) => { if (p.f === 'I' || p.f === 'O') { const c = []; for (let rg = 1; rg < 8; rg++) if ((rg >> p.a) & 1 && (p.f === 'I' ? (rg >> p.b) & 1 : !((rg >> p.b) & 1)) && !sh.includes(rg)) c.push(rg); xs.push(c); } });
+      const venn = `<div class="vennbox"><canvas class="venn" width="320" height="250" data-v="${encodeURIComponent(JSON.stringify({ t: T, sh, x: xs }))}"></canvas><p class="small muted">Diagram Venn: area abu-abu pasti kosong. Tanda × berarti pasti ada anggotanya; ×? berarti ada di salah satu area bertanda, belum pasti yang mana.</p></div>`;
+      let e = venn + '<p><b>Ubah tiap premis menjadi gambar himpunan:</b></p><ul>' + prem.map((p) => `<li>${esc(SENT[p.f](T[p.a], T[p.b]))} → ${esc(REL[p.f](T[p.a], T[p.b]))}.</li>`).join('') + '</ul>';
       if (correct === NONE) {
         e += `<p>Hubungan ${esc(T[0])} dan ${esc(T[2])} tidak terkunci: ada gambar yang membuat setiap pilihan benar, dan ada gambar yang membuatnya salah. ${reasonNone(prem)}</p>`;
       } else {

@@ -5,14 +5,26 @@
   const row = (a) => a.map(fmtNum).join(', ');
   const PR = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
 
+  // visual selisih: busur antarsuku, beranimasi
   function table(seq, levels) {
-    let h = '<div class="dtab"><div class="dr"><span class="dl">Deret</span>' + seq.map((x) => '<b>' + fmtNum(x) + '</b>').join('') + '</div>';
-    let cur = seq;
-    for (let l = 1; l <= levels; l++) {
-      cur = diffs(cur);
-      h += '<div class="dr d' + l + '"><span class="dl">Selisih ' + (l > 1 ? 'ke-' + l : '') + '</span>' + cur.map((x) => '<i>' + (x > 0 ? '+' : '') + fmtNum(x) + '</i>').join('') + '</div>';
+    const n = seq.length, gap = 62, W = 30 + n * gap, lv = Math.max(1, Math.min(levels, 3));
+    const H = 50 + lv * 38;
+    let s = `<svg class="dviz" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Tabel selisih deret">`;
+    const x = (i, l) => 30 + i * gap + (l * gap) / 2;
+    seq.forEach((v, i) => { s += `<g class="dn" style="--d:${i * 0.08}s"><rect x="${x(i, 0) - 24}" y="8" width="48" height="30" rx="9"/><text x="${x(i, 0)}" y="28">${fmtNum(v)}</text></g>`; });
+    let cur = seq, k = 0;
+    for (let l = 1; l <= lv; l++) {
+      const d = diffs(cur);
+      const y0 = l === 1 ? 40 : 40 + (l - 1) * 38 - 4;
+      d.forEach((v, i) => {
+        const a = x(i, l - 1), b = x(i + 1, l - 1), m = x(i, l);
+        s += `<path class="da l${l}" style="--d:${0.35 + k * 0.07}s" d="M${a + 6} ${y0} Q${m} ${y0 + 20} ${b - 6} ${y0}"/>`;
+        s += `<text class="dl l${l}" style="--d:${0.5 + k * 0.07}s" x="${m}" y="${y0 + 28}">${v > 0 ? '+' : ''}${fmtNum(v)}</text>`;
+        k++;
+      });
+      cur = d;
     }
-    return h + '</div>';
+    return '<div class="dvwrap">' + s + '</svg></div>';
   }
 
   // tiap pola: buat(r) -> {seq (termasuk jawaban di akhir), why, lv (tingkat tabel selisih), d}

@@ -133,6 +133,7 @@
     const bits = (m) => { const r = []; for (let i = 0; i < n; i++) if (m & (1 << i)) r.push(i); return r; };
     const nm = (k) => f.pos(k).replace(f.unit + ' ', '');
     const posList = (m) => { const b = bits(m); const contig = b.length >= 3 && b[b.length - 1] - b[0] === b.length - 1; return contig ? nm(b[0]) + ' sampai ' + nm(b[b.length - 1]) : b.map(nm).join(' atau '); };
+    const lg = (log, d, m) => { if (!log) return; log.push(m); (log.s || (log.s = [])).push(d.slice()); };
     function prop(dom, log) {
       let changed = true, guard = 0;
       while (changed && guard++ < 50) {
@@ -160,10 +161,10 @@
           for (const v of vars) {
             if (nd[v] !== dom[v]) {
               dom[v] = nd[v]; changed = true;
-              if (!nd[v]) { log && log.push(`Syarat (${ci + 1}) tidak bisa dipenuhi untuk ${N[v]}: <b>bertentangan</b>.`); return false; }
+              if (!nd[v]) { lg(log, dom, `Syarat (${ci + 1}) tidak bisa dipenuhi untuk ${N[v]}: <b>bertentangan</b>.`); return false; }
               if (log) {
                 const b = bits(nd[v]);
-                log.push(b.length === 1 ? `Syarat (${ci + 1}) → ${N[v]} pasti di <b>${f.pos(b[0])}</b>.` : `Syarat (${ci + 1}) → ${N[v]} hanya mungkin di ${f.unit} ${posList(nd[v])}.`);
+                lg(log, dom, b.length === 1 ? `Syarat (${ci + 1}) → ${N[v]} pasti di <b>${f.pos(b[0])}</b>.` : `Syarat (${ci + 1}) → ${N[v]} hanya mungkin di ${f.unit} ${posList(nd[v])}.`);
               }
             }
           }
@@ -174,24 +175,25 @@
           if (b.length === 1) {
             for (let w = 0; w < n; w++) if (w !== v && dom[w] & (1 << b[0])) {
               dom[w] &= ~(1 << b[0]); changed = true;
-              if (!dom[w]) { log && log.push(`${N[w]} tidak kebagian tempat: <b>bertentangan</b>.`); return false; }
+              if (!dom[w]) { lg(log, dom, `${N[w]} tidak kebagian tempat: <b>bertentangan</b>.`); return false; }
               const bb = bits(dom[w]);
-              if (bb.length === 1 && log) log.push(`${cap(f.unit)} lain sudah terisi, jadi ${N[w]} pasti di <b>${f.pos(bb[0])}</b>.`);
+              if (bb.length === 1 && log) lg(log, dom, `${cap(f.unit)} lain sudah terisi, jadi ${N[w]} pasti di <b>${f.pos(bb[0])}</b>.`);
             }
           }
         }
         for (let p = 0; p < n; p++) {
           const who = []; for (let v = 0; v < n; v++) if (dom[v] & (1 << p)) who.push(v);
-          if (who.length === 0) { log && log.push(`${cap(f.pos(p))} tidak bisa diisi siapa pun: <b>bertentangan</b>.`); return false; }
+          if (who.length === 0) { lg(log, dom, `${cap(f.pos(p))} tidak bisa diisi siapa pun: <b>bertentangan</b>.`); return false; }
           if (who.length === 1 && dom[who[0]] !== 1 << p) {
             dom[who[0]] = 1 << p; changed = true;
-            log && log.push(`Hanya ${N[who[0]]} yang bisa menempati ${f.pos(p)}, jadi ${N[who[0]]} pasti di <b>${f.pos(p)}</b>.`);
+            lg(log, dom, `Hanya ${N[who[0]]} yang bisa menempati ${f.pos(p)}, jadi ${N[who[0]]} pasti di <b>${f.pos(p)}</b>.`);
           }
         }
       }
       return true;
     }
     const dom = Array(n).fill(full);
+    lines.s = [];
     const ok = prop(dom, lines);
     const solved = (d) => d.every((m) => bits(m).length === 1);
     const out = { lines, branches: [] };
@@ -201,13 +203,14 @@
       for (let v = 0; v < n; v++) { const c = bits(dom[v]).length; if (c > 1 && c < bc) { bc = c; best = v; } }
       for (const p of bits(dom[best])) {
         const d2 = dom.slice(); d2[best] = 1 << p;
-        const lg = [];
-        const ok2 = prop(d2, lg);
+        const lgx = []; lgx.s = [];
+        const d0 = d2.slice();
+        const ok2 = prop(d2, lgx);
         let res;
         if (!ok2) res = 'gugur';
         else if (solved(d2)) res = 'valid';
         else res = 'terbuka';
-        out.branches.push({ head: `Misalkan ${N[best]} di ${f.pos(p)}`, lines: lg.slice(0, maxLines || 6), res });
+        out.branches.push({ head: `Misalkan ${N[best]} di ${f.pos(p)}`, lines: lgx.slice(0, maxLines || 6), res, s: lgx.s || [], d0 });
       }
     }
     return out;
@@ -369,7 +372,14 @@
     const ex = solveExplain(usedCons, n, circ, N, scName, 6);
     let e = '<p><b>Cara kerja:</b> tulis semua ' + f.unit + ' sebagai kotak kosong, pasang dulu syarat yang pasti (posisi tetap, ujung, "tepat di sebelah"), lalu pakai syarat larangan untuk mencoret kemungkinan.</p>';
     if (hint) e += `<p>${esc(hint)}</p>`;
-    if (ex.lines.length) e += '<ol class="steps">' + ex.lines.slice(0, 12).map((l) => `<li>${l}</li>`).join('') + '</ol>';
+    const full = (1 << n) - 1;
+    const st = [{ t: 'Mulai: semua orang masih mungkin di semua ' + f.unit + '.', d: Array(n).fill(full) }];
+    ex.lines.forEach((l, i) => st.push({ t: l, d: ex.lines.s[i] }));
+    const vb = ex.branches.find((b) => b.res === 'valid');
+    if (vb) { st.push({ t: vb.head + ' (kasus yang berhasil).', d: vb.d0 }); vb.lines.forEach((l, i) => vb.s[i] && st.push({ t: l, d: vb.s[i] })); }
+    const pl = []; for (let k = 0; k < n; k++) pl.push(f.pos(k).replace(f.unit + ' ', ''));
+    e += `<div class="gviz" data-g="${encodeURIComponent(JSON.stringify({ N, pl, u: f.unit, st }))}"></div>`;
+    if (ex.lines.length) e += '<details class="steptxt"><summary>Langkah dalam bentuk teks</summary><ol class="steps">' + ex.lines.slice(0, 14).map((l) => `<li>${l}</li>`).join('') + '</ol></details>';
     if (ex.branches.length) {
       e += '<p>Belum tuntas, jadi kita coba kemungkinan:</p>';
       ex.branches.forEach((b) => {

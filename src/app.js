@@ -135,43 +135,53 @@
   const main = () => $('#main');
 
   // ---------- beranda ----------
+  function projection() {
+    const last = ST.tos.filter((t) => t.type === 'skd').slice(-1)[0];
+    if (last) return { src: 'TO terakhir', TWK: last.sc.TWK, TIU: last.sc.TIU, TKP: last.sc.TKP };
+    const acc = (keys) => { let n = 0, c = 0; keys.forEach((k) => { const s = ST.cat[k]; if (s) { n += s.n; c += s.c; } }); return n >= 5 ? c / n : null; };
+    const twk = acc(['TWK']), tiu = acc(Object.keys(ST.cat).filter((k) => k.startsWith('TIU:'))), tk = ST.cat.TKP;
+    return { src: 'perkiraan dari latihan', TWK: twk == null ? null : Math.round(twk * 150), TIU: tiu == null ? null : Math.round(tiu * 175), TKP: tk && tk.n >= 5 ? Math.round((tk.p / tk.n) * 45) : null };
+  }
+  function tiuRadar() {
+    return VIZ.radar(['deret', 'logika', 'analitis', 'figural', 'numerik', 'verbal', 'induktif'].map((c) => {
+      const s = ST.cat['TIU:' + c]; return { l: { deret: 'Deret', logika: 'Logika', analitis: 'Posisi', figural: 'Figural', numerik: 'Numerik', verbal: 'Verbal', induktif: 'Induktif' }[c], v: s && s.n ? pct(s.c, s.n) : 0, n: s ? s.n : 0 };
+    }));
+  }
   routes.home = function () {
     setNav('home');
     const tot = Object.values(ST.cat).reduce((a, s) => a + s.n, 0);
-    const cor = Object.entries(ST.cat).filter(([k]) => !k.startsWith('TKP')).reduce((a, [, s]) => a + s.c, 0);
-    const totNonTkp = Object.entries(ST.cat).filter(([k]) => !k.startsWith('TKP')).reduce((a, [, s]) => a + s.n, 0);
     const wq = Object.keys(ST.wrong).length;
-    const lastTo = ST.tos.filter((t) => t.type === 'skd').slice(-1)[0];
-    const weak = WEAK.map((c) => ({ c, s: ST.cat['TIU:' + c] || { n: 0, c: 0 } })).sort((a, b) => (a.s.n >= 5 ? a.s.c / a.s.n : 0.4) - (b.s.n >= 5 ? b.s.c / b.s.n : 0.4));
-    let html = `<section class="hero"><h1>Halo, siap latihan hari ini?</h1><p>${SES && !SES.done ? 'Ada sesi yang belum selesai.' : 'Fokus utama: deret angka, logika, dan posisi orang.'}</p>
-      ${SES && !SES.done ? `<button class="btn pri" data-go="#/sesi">Lanjutkan ${esc(SES.title)}</button>` : `<button class="btn pri" data-quick="${weak[0].c}">Latihan ${esc(CL[weak[0].c])}</button>`}</section>
-      <div class="tiles">
-        <div class="tile"><b>${tot}</b><span>soal dikerjakan</span></div>
-        <div class="tile"><b>${totNonTkp ? pct(cor, totNonTkp) + '%' : '–'}</b><span>akurasi (tanpa TKP)</span></div>
-        <div class="tile"><b>${streak()}</b><span>hari beruntun</span></div>
-        <div class="tile"><b>${lastTo ? lastTo.sc.total : '–'}</b><span>skor TO SKD terakhir</span></div>
-      </div>
-      <h2>Area lemah kamu</h2><div class="grid2">` +
-      weak.map(({ c, s }) => `<button class="card qk" data-quick="${c}"><b>${esc(CL[c])}</b><span>${s.n ? pct(s.c, s.n) + '% benar dari ' + s.n + ' soal' : 'Belum ada data'}</span><i class="bar"><i style="width:${s.n ? pct(s.c, s.n) : 0}%"></i></i></button>`).join('') +
-      `</div><div class="row"><button class="btn" data-go="#/review"${wq ? '' : ' disabled'}>Ulangi soal yang salah (${wq})</button><button class="btn" data-go="#/to">Mulai try out</button></div>`;
-    if (ST.tos.length) html += '<h2>Riwayat skor TO SKD</h2>' + toChart();
-    html += `<h2>Cara pakai singkat</h2><ol class="small"><li>Baca materi cara cepat untuk topik lemah (menu Materi).</li><li>Latihan per topik dengan mode Belajar: pembahasan langsung muncul setelah menjawab.</li><li>Kerjakan try out berwaktu seminggu 2–3 kali, lalu ulangi soal yang salah.</li><li>Soal yang salah masuk antrean ulang dan keluar setelah dijawab benar dua kali.</li></ol>`;
+    const P = projection();
+    const total = P.TWK != null && P.TIU != null && P.TKP != null ? P.TWK + P.TIU + P.TKP : null;
+    const lulus = total != null && P.TWK >= PASS.TWK && P.TIU >= PASS.TIU && P.TKP >= PASS.TKP;
+    const weak = WEAK.map((c) => ({ c, s: ST.cat['TIU:' + c] || { n: 0, c: 0, t: 0 } })).sort((a, b) => (a.s.n >= 5 ? a.s.c / a.s.n : 0.4) - (b.s.n >= 5 ? b.s.c / b.s.n : 0.4));
+    const tos = ST.tos.filter((x) => x.type === 'skd').slice(-10);
+    const hr = new Date().getHours();
+    const salam = hr < 11 ? 'Selamat pagi' : hr < 15 ? 'Selamat siang' : hr < 19 ? 'Selamat sore' : 'Selamat malam';
+    let html = `<section class="hero"><div class="hero-in"><div><p class="eyebrow">${salam}, pejuang NIP</p><h1>${total == null ? 'Yuk mulai latihan pertamamu' : lulus ? 'Skor kamu sudah di atas ambang' : 'Sedikit lagi tembus ambang'}</h1>
+      <p class="hsub">${total == null ? 'Kerjakan latihan atau TO untuk melihat perkiraan skormu.' : `Perkiraan skor SKD <b data-count="${total}">${total}</b> / 550 · ${esc(P.src)}`}</p>
+      <div class="hbtns">${SES && !SES.done ? `<button class="btn light" data-go="#/sesi">Lanjutkan ${esc(SES.title)}</button>` : `<button class="btn light" data-quick="${weak[0].c}">Latihan ${esc(CL[weak[0].c])}</button>`}<button class="btn glass" data-go="#/to">Try out</button></div></div>
+      <div class="hstat"><div><b data-count="${tot}">${tot}</b><span>soal</span></div><div><b>${streak()}</b><span>hari beruntun</span></div><div><b>${wq}</b><span>perlu diulang</span></div></div></div></section>
+      <section class="panel"><div class="ph"><h2>Kesiapan SKD</h2><span class="chip sm">${esc(P.src)}</span></div><div class="rings">
+        ${VIZ.ring({ val: P.TWK, max: 150, pass: PASS.TWK, color: 'var(--twk)', label: 'TWK', sub: P.TWK == null ? 'belum ada data' : P.TWK >= PASS.TWK ? 'aman, ambang 65' : 'kurang ' + (PASS.TWK - P.TWK) })}
+        ${VIZ.ring({ val: P.TIU, max: 175, pass: PASS.TIU, color: 'var(--tiu)', label: 'TIU', sub: P.TIU == null ? 'belum ada data' : P.TIU >= PASS.TIU ? 'aman, ambang 80' : 'kurang ' + (PASS.TIU - P.TIU) })}
+        ${VIZ.ring({ val: P.TKP, max: 225, pass: PASS.TKP, color: 'var(--tkp)', label: 'TKP', sub: P.TKP == null ? 'belum ada data' : P.TKP >= PASS.TKP ? 'aman, ambang 166' : 'kurang ' + (PASS.TKP - P.TKP) })}
+      </div><p class="small muted">Garis kecil di cincin = ambang batas. Perkiraan latihan memakai akurasi kamu, bukan nilai resmi.</p></section>
+      <section class="panel"><div class="ph"><h2>Peta kemampuan TIU</h2><a class="small" href="#/progres">Detail</a></div>${tiuRadar()}</section>
+      <section class="panel"><div class="ph"><h2>Fokus latihan</h2></div><div class="weak">` +
+      weak.map(({ c, s }, i) => `<button class="wk" data-quick="${c}" style="--i:${i}"><span class="wi">${ICON[c] || ''}</span><span class="wt"><b>${esc(CL[c])}</b><em>${s.n ? pct(s.c, s.n) + '% benar · ' + s.n + ' soal · ' + Math.round(s.t / s.n) + ' dtk/soal' : 'Belum ada data'}</em><i class="bar"><i style="width:${s.n ? pct(s.c, s.n) : 0}%"></i></i></span><span class="go">›</span></button>`).join('') +
+      `</div>${wq ? `<button class="btn block" data-go="#/review">Ulangi ${wq} soal yang salah</button>` : ''}</section>`;
+    if (tos.length) html += `<section class="panel"><div class="ph"><h2>Riwayat TO SKD</h2></div>${VIZ.toChart(tos)}${VIZ.subBars(tos[tos.length - 1].sc)}<p class="small muted">Titik hijau lolos ketiga ambang. Batang: TO terakhir, garis merah = ambang.</p></section>`;
+    html += `<section class="panel"><div class="ph"><h2>Konsistensi 12 minggu</h2></div>${VIZ.heat(ST.days)}</section>`;
     main().innerHTML = html;
-    bindCommon();
+    bindCommon(); VIZ.hydrate(main());
   };
-  function toChart() {
-    const t = ST.tos.filter((x) => x.type === 'skd').slice(-12);
-    if (!t.length) return '<p class="muted">Belum ada TO SKD lengkap.</p>';
-    const W = 320, H = 140, pad = 26, max = 550, min = 200;
-    const x = (i) => pad + (t.length === 1 ? (W - 2 * pad) / 2 : (i * (W - 2 * pad)) / (t.length - 1));
-    const y = (v) => H - pad - ((Math.max(min, v) - min) / (max - min)) * (H - 2 * pad);
-    const passY = y(311);
-    let s = `<svg class="chart" viewBox="0 0 ${W} ${H}"><line x1="${pad}" x2="${W - pad}" y1="${passY}" y2="${passY}" class="pl"/><text x="${W - pad}" y="${passY - 4}" text-anchor="end" class="cl">jumlah ambang 311</text>`;
-    s += `<polyline points="${t.map((v, i) => x(i) + ',' + y(v.sc.total)).join(' ')}" class="ln"/>`;
-    t.forEach((v, i) => { s += `<circle cx="${x(i)}" cy="${y(v.sc.total)}" r="4" class="${v.pass ? 'ok' : 'no'}"/><text x="${x(i)}" y="${y(v.sc.total) - 8}" text-anchor="middle" class="cl">${v.sc.total}</text>`; });
-    return s + '</svg><p class="small muted">Titik hijau: lolos ambang ketiga subtes. Titik merah: ada subtes di bawah ambang.</p>';
-  }
-
+  const ICON = {
+    deret: '<svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/></svg>',
+    logika: '<svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>',
+    analitis: '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="4" height="6" rx="1"/><rect x="10" y="9" width="4" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M5 6h14"/></svg>',
+    figural: '<svg viewBox="0 0 24 24"><path d="M12 3l8 14H4z"/><circle cx="12" cy="13" r="2"/></svg>',
+  };
   // ---------- latihan ----------
   routes.latihan = function () {
     setNav('latihan');
@@ -265,7 +275,7 @@
     main().innerHTML = `<div class="qbar"><span class="ttl">${esc(SES.title)}</span><span id="clock" class="clock"></span><button class="btn sm" id="bnav">Nomor</button></div>
       <div class="prog"><i style="width:${pct(Object.keys(SES.a).length, SES.ids.length)}%"></i></div>
       <div id="navp" class="navp${$('#navp.on') ? ' on' : ''}">${nav}<p class="small muted">Hijau: sudah dijawab · Kuning: ragu-ragu</p></div>
-      <article class="qcard"><div class="qmeta"><span class="tag">${esc(sec)}</span><span>Soal ${i + 1} dari ${SES.ids.length}</span>${cat ? '' : `<span class="muted">${esc(q.tp || '')}</span>`}<span id="qtime" class="muted"></span>${q.own || q.gen ? '<span class="tag own" title="Soal ini tidak berasal dari bank soal yang kamu kirim">Soal tambahan</span>' : ''}</div>
+      <article class="qcard"><div class="qmeta"><span class="tag s-${esc(sec)}">${esc(sec)}</span><span>Soal ${i + 1} dari ${SES.ids.length}</span>${cat ? '' : `<span class="muted">${esc(q.tp || '')}</span>`}<span id="qtime" class="muted"></span>${q.own || q.gen ? '<span class="tag own" title="Soal ini tidak berasal dari bank soal yang kamu kirim">Soal tambahan</span>' : ''}</div>
       <div class="qtext">${txt(q, 'q')}</div><div class="opts-list${q.ofig ? ' figs' : ''}">${opts}</div>
       ${revealed ? explain(q, ans) : ''}</article>
       <div class="qfoot"><button class="btn" id="prev"${i ? '' : ' disabled'}>‹ Sebelumnya</button>${cat ? `<button class="btn ${SES.rg[i] ? 'rgon' : ''}" id="rg">Ragu-ragu</button>` : ''}
@@ -279,6 +289,7 @@
     if ($('#fin')) $('#fin').onclick = () => askFinish();
     if ($('#fin2')) $('#fin2').onclick = () => askFinish();
     if ($('#rg')) $('#rg').onclick = () => { SES.rg[i] = !SES.rg[i]; saveSes(); drawQ(); };
+    VIZ.hydrate(main());
     tick();
   }
   function moveTo(j) { if (j < 0 || j >= SES.ids.length) return; flushTime(); SES.i = j; saveSes(); drawQ(); window.scrollTo(0, 0); }
@@ -331,32 +342,42 @@
     const R = SES.res;
     const secs = Object.keys(R.cnt).filter((s) => R.cnt[s]);
     let head = '';
+    const nAns = Object.keys(SES.a).length, nOk = Object.values(R.right).reduce((a, b) => a + b, 0), nTot = SES.ids.length;
     if (SES.kind === 'to' && SES.type === 'skd') {
       const tot = R.per.TWK + R.per.TIU + R.per.TKP;
       const pass = R.per.TWK >= PASS.TWK && R.per.TIU >= PASS.TIU && R.per.TKP >= PASS.TKP;
-      head = `<div class="score ${pass ? 'ok' : 'no'}"><b>${tot}</b><span>dari 550 · ${pass ? 'lolos ambang batas' : 'belum lolos ambang batas'}</span></div>` +
-        ['TWK', 'TIU', 'TKP'].map((s) => `<div class="sbar"><div class="sl"><b>${s}</b> ${R.per[s]} / ${MAXS[s]} <span class="${R.per[s] >= PASS[s] ? 'okt' : 'not'}">ambang ${PASS[s]}</span></div><i class="bar big"><i style="width:${pct(R.per[s], MAXS[s])}%"></i><u style="left:${pct(PASS[s], MAXS[s])}%"></u></i><div class="small muted">${s === 'TKP' ? 'Rata-rata skor ' + (R.per[s] / Math.max(1, R.cnt[s])).toFixed(2) + ' per soal' : R.right[s] + ' benar dari ' + R.cnt[s]} · rata-rata ${Math.round(R.tsec[s] / Math.max(1, R.cnt[s]))} dtk/soal</div></div>`).join('');
+      head = `<section class="hero res ${pass ? 'pass' : 'fail'}"><p class="eyebrow">${pass ? 'Lolos ambang batas' : 'Belum lolos ambang batas'}</p><div class="bigscore"><b data-count="${tot}">${tot}</b><span>/ 550</span></div><p class="hsub">Durasi ${fmtTime((SES.end - SES.start) / 1000)} · ${nAns} dari ${nTot} soal dijawab</p></section>
+        <section class="panel"><div class="rings">` + ['TWK', 'TIU', 'TKP'].map((k) => VIZ.ring({ val: R.per[k], max: MAXS[k], pass: PASS[k], color: VIZ.COL[k], label: k, sub: R.per[k] >= PASS[k] ? 'lolos (ambang ' + PASS[k] + ')' : 'kurang ' + (PASS[k] - R.per[k]) })).join('') + `</div>
+        <div class="tgrid">${['TWK', 'TIU', 'TKP'].map((k) => `<div><b>${k}</b><span>${k === 'TKP' ? 'rata-rata ' + (R.per[k] / Math.max(1, R.cnt[k])).toFixed(2) : R.right[k] + '/' + R.cnt[k] + ' benar'}</span><span>${Math.round(R.tsec[k] / Math.max(1, R.cnt[k]))} dtk/soal</span></div>`).join('')}</div></section>`;
     } else {
-      head = secs.map((s) => `<div class="sbar"><div class="sl"><b>${s}</b> ${s === 'TKP' ? 'skor ' + R.per[s] + ' dari ' + R.cnt[s] * 5 : R.right[s] + ' benar dari ' + R.cnt[s] + ' (' + pct(R.right[s], R.cnt[s]) + '%)'}</div><i class="bar big"><i style="width:${s === 'TKP' ? pct(R.per[s], R.cnt[s] * 5) : pct(R.right[s], R.cnt[s])}%"></i></i><div class="small muted">rata-rata ${Math.round(R.tsec[s] / Math.max(1, R.cnt[s]))} dtk/soal${s === 'SKB' ? ' · nilai ' + R.per[s] + ' dari ' + R.cnt[s] * 5 : ''}</div></div>`).join('');
+      const secs2 = secs.filter((x) => x !== 'TKP');
+      const wrong = SES.ids.filter((id, i) => { const q = getQ(id); return q && q.s !== 'TKP' && SES.a[i] != null && !isOk(q, SES.a[i]); }).length;
+      const empty = nTot - nAns;
+      const nonTkp = secs2.reduce((a, k) => a + R.cnt[k], 0);
+      head = `<section class="hero res"><p class="eyebrow">${esc(SES.title)}</p><div class="resrow">${nonTkp ? VIZ.donut([{ v: nOk - (R.right.TKP || 0), c: 'ok' }, { v: wrong, c: 'no' }, { v: empty, c: 'em' }], pct(nOk - (R.right.TKP || 0), nonTkp) + '%', 'benar') : ''}<div><p class="hsub">Durasi ${fmtTime((SES.end - SES.start) / 1000)}</p>` +
+        secs.map((k) => `<p class="hsub"><b>${k}</b>: ${k === 'TKP' ? 'skor ' + R.per[k] + ' dari ' + R.cnt[k] * 5 : R.right[k] + ' benar dari ' + R.cnt[k]}${k === 'SKB' ? ' · nilai ' + R.per[k] : ''} · ${Math.round(R.tsec[k] / Math.max(1, R.cnt[k]))} dtk/soal</p>`).join('') + '</div></div></section>';
     }
+    const strip = VIZ.qstrip(SES.ids.map((id, i) => { const q = getQ(id); const c = SES.a[i]; return { t: Math.round(SES.t[i] || 0), st: c == null ? 'em' : !q ? 'em' : q.s === 'TKP' ? (pts(q, c) >= 4 ? 'ok' : 'no') : isOk(q, c) ? 'ok' : 'no' }; }));
+    head += `<section class="panel"><div class="ph"><h2>Peta jawaban</h2></div>${strip}</section>`;
     // rincian per topik
     const by = {};
     SES.ids.forEach((id, i) => { const q = getQ(id); if (!q) return; const k = catKey(q); const b = by[k] || (by[k] = { n: 0, c: 0 }); b.n++; if (SES.a[i] != null && isOk(q, SES.a[i])) b.c++; });
-    const topics = Object.entries(by).sort((a, b) => a[1].c / a[1].n - b[1].c / b[1].n).map(([k, b]) => `<li>${esc(catLabel(k))}: ${b.c}/${b.n}${k === 'TKP' ? ' bernilai 5' : ''}</li>`).join('');
+    const topics = Object.entries(by).sort((a, b) => a[1].c / a[1].n - b[1].c / b[1].n).map(([k, b]) => `<li><span>${esc(catLabel(k))}</span><i class="bar"><i style="width:${pct(b.c, b.n)}%"></i></i><em>${b.c}/${b.n}${k === 'TKP' ? ' skor 5' : ''}</em></li>`).join('');
     const list = SES.ids.map((id, i) => {
       const q = getQ(id); if (!q) return '';
       const c = SES.a[i]; const st = c == null ? 'kosong' : q.s === 'TKP' ? 'skor ' + pts(q, c) : isOk(q, c) ? 'benar' : 'salah';
       const cls = c == null ? 'em' : q.s === 'TKP' ? (pts(q, c) >= 4 ? 'ok' : 'no') : isOk(q, c) ? 'ok' : 'no';
       return `<button class="rv ${cls}${SES.rg[i] ? ' rg' : ''}" data-r="${i}"><b>${i + 1}</b><span>${esc(sectionOf(q))} · ${esc(q.tp || '')}</span><em>${st}</em></button>`;
     }).join('');
-    main().innerHTML = `<h1>Hasil: ${esc(SES.title)}</h1><p class="muted small">Durasi ${fmtTime((SES.end - SES.start) / 1000)}</p>${head}
-      <h2>Per topik (terlemah di atas)</h2><ul class="small">${topics}</ul>
+    main().innerHTML = `${head}
+      <section class="panel"><div class="ph"><h2>Per topik</h2><span class="small muted">terlemah di atas</span></div><ul class="tlist">${topics}</ul></section>
       <h2>Pembahasan</h2><div class="chips"><button class="chip on" data-f="all">Semua</button><button class="chip" data-f="no">Salah</button><button class="chip" data-f="em">Kosong</button><button class="chip" data-f="rg">Ragu-ragu</button></div>
       <div class="rvlist">${list}</div><div id="rvbox"></div>
       <div class="row"><button class="btn pri" data-go="#/">Ke beranda</button><button class="btn" id="again">Ulangi dengan soal baru</button></div>`;
     bindCommon();
     $$('[data-f]').forEach((b) => b.onclick = () => { $$('[data-f]').forEach((x) => x.classList.toggle('on', x === b)); const f = b.dataset.f; $$('.rv').forEach((r) => r.style.display = f === 'all' || r.classList.contains(f) ? '' : 'none'); });
-    $$('.rv').forEach((b) => b.onclick = () => showReview(+b.dataset.r));
+    $$('.rv, .qs').forEach((b) => b.onclick = () => showReview(+b.dataset.r));
+    VIZ.hydrate(main());
     $('#again').onclick = () => {
       if (SES.kind === 'to') return startTO(SES.type);
       if (SES.kind === 'review') return go('#/review');
@@ -367,7 +388,8 @@
     const q = getQ(SES.ids[i]); const c = SES.a[i];
     const opts = q.o.map((o, k) => `<div class="opt ro${q.ofig ? ' fig' : ''}${q.s === 'TKP' ? ' tkp s' + (q.sc ? q.sc[k] : '') : k === q.k ? ' right' : k === c ? ' wrong' : ''}${k === c ? ' sel' : ''}"><span class="lt">${L[k]}</span><span class="ot">${optHtml(q, k)}</span>${q.s === 'TKP' ? `<span class="sc">${q.sc ? q.sc[k] : ''}</span>` : ''}</div>`).join('');
     const box = $('#rvbox');
-    box.innerHTML = `<article class="qcard"><div class="qmeta"><span class="tag">${esc(sectionOf(q))}</span><span>Soal ${i + 1}</span><span class="muted">${esc(q.tp || '')}</span><span class="muted">${Math.round(SES.t[i] || 0)} dtk</span></div><div class="qtext">${txt(q, 'q')}</div><div class="opts-list${q.ofig ? ' figs' : ''}">${opts}</div>${explain(q, c == null ? null : c)}<button class="btn sm" id="rvclose">Tutup</button></article>`;
+    box.innerHTML = `<article class="qcard"><div class="qmeta"><span class="tag s-${esc(sectionOf(q))}">${esc(sectionOf(q))}</span><span>Soal ${i + 1}</span><span class="muted">${esc(q.tp || '')}</span><span class="muted">${Math.round(SES.t[i] || 0)} dtk</span></div><div class="qtext">${txt(q, 'q')}</div><div class="opts-list${q.ofig ? ' figs' : ''}">${opts}</div>${explain(q, c == null ? null : c)}<button class="btn sm" id="rvclose">Tutup</button></article>`;
+    VIZ.hydrate(box);
     box.scrollIntoView({ behavior: 'smooth' });
     $('#rvclose').onclick = () => { box.innerHTML = ''; };
   }
@@ -436,6 +458,7 @@
     const q = getQ(id);
     const box = b.nextElementSibling;
     box.innerHTML = `<div class="qcard demo"><div class="qtext">${q.q}</div><div class="opts-list${q.ofig ? ' figs' : ''}">${q.o.map((o, k) => `<div class="opt ro${q.ofig ? ' fig' : ''}${k === q.k ? ' right' : ''}"><span class="lt">${L[k]}</span><span class="ot">${o}</span></div>`).join('')}</div><details><summary>Lihat pembahasan langkah demi langkah</summary>${q.e}</details></div>`;
+    VIZ.hydrate(box);
     b.textContent = 'Contoh lain';
   }
 
@@ -459,12 +482,11 @@
       const p = k === 'TKP' ? pct(s.p, s.n * 5) : pct(s.c, s.n);
       return `<tr><td>${esc(catLabel(k))}</td><td>${s.n}</td><td><i class="bar"><i style="width:${p}%"></i></i>${k === 'TKP' ? (s.p / s.n).toFixed(1) + '/5' : p + '%'}</td><td>${Math.round(s.t / s.n)} dtk</td></tr>`;
     }).join('');
-    const days = Object.entries(ST.days).sort().slice(-14);
-    const dmax = Math.max(1, ...days.map((d) => d[1]));
     main().innerHTML = `<h1>Progres</h1>${rows ? `<div class="tblw"><table><thead><tr><th>Topik</th><th>Soal</th><th>Hasil</th><th>Waktu</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p>Belum ada data. Mulai dari menu Latihan.</p>'}
       <p class="small muted">Target kecepatan SKD: sekitar 55 detik per soal (100 menit untuk 110 soal). TKP bisa lebih cepat agar ada sisa waktu untuk TIU.</p>
-      ${days.length ? '<h2>Soal per hari (14 hari terakhir)</h2><div class="days">' + days.map(([d, n]) => `<div><i style="height:${Math.round((n / dmax) * 80) + 4}px"></i><small>${d.slice(8)}</small><em>${n}</em></div>`).join('') + '</div>' : ''}
-      ${ST.tos.length ? '<h2>Skor TO SKD</h2>' + toChart() : ''}
+      <h2>Peta kemampuan TIU</h2><section class="panel">${tiuRadar()}</section>
+      <h2>Konsistensi 12 minggu</h2><section class="panel">${VIZ.heat(ST.days)}</section>
+      ${ST.tos.filter((x) => x.type === 'skd').length ? '<h2>Skor TO SKD</h2>' + VIZ.toChart(ST.tos.filter((x) => x.type === 'skd').slice(-12)) : ''}
       <h2>Cadangan data</h2><p class="small">Progres tersimpan di browser ini saja. Simpan cadangan sebelum ganti HP atau menghapus data browser.</p>
       <div class="row"><button class="btn" id="exp">Unduh cadangan</button><label class="btn">Pulihkan dari file<input type="file" id="imp" accept=".json" hidden></label><button class="btn danger" id="rst">Hapus semua progres</button></div>`;
     $('#exp').onclick = () => { const b = new Blob([JSON.stringify(ST)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'cadangan-belajar-skd-' + today() + '.json'; a.click(); };
