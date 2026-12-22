@@ -103,7 +103,7 @@
   function countUp(el) {
     const to = +el.dataset.count; if (!to || el.dataset.done) return; el.dataset.done = 1;
     const t0 = performance.now(), dur = 900;
-    const step = (t) => { const p = Math.min(1, (t - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+    const step = (t) => { const p = Math.max(0, Math.min(1, (t - t0) / dur)); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
   function gridViz(el) {
