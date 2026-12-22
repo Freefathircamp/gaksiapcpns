@@ -1,9 +1,28 @@
 # Gak Siap CPNS
 
-Web latihan pribadi SKD dan SKB CPNS (Pranata Komputer BPS).
+Web latihan SKD dan SKB CPNS (Pranata Komputer BPS). Bisa dipakai tanpa akun, atau dengan akun supaya progres ikut pindah perangkat.
 
-- `site/` berisi file yang tayang di Cloudflare Pages (tanpa proses build).
-- `src/` sumber kode. Jalankan `tools/build.sh` untuk memperbarui `site/`.
+## Susunan
+
+- `site/` berkas yang tayang. Dibuat oleh `tools/build.sh`, jangan diedit langsung.
+- `src/` sumber tampilan. `gaya.css` (warna di blok-blok pertama), `viz.js` (grafik dan pembahasan), `akun.js` (akun dan sinkron), `app.js` (layar).
+- `server/index.js` API akun di `/api/*`, jalan sebagai Cloudflare Worker.
+- `server/migrations/` susunan tabel database D1.
+- `wrangler.jsonc` setelan deploy. Push ke `main` otomatis tayang.
 - Data soal ada di `site/bank-*.json` dan `site/extras.json`.
-- Progres belajar tersimpan di browser (localStorage), tidak dikirim ke server mana pun.
-- Tampilan ada di `src/gaya.css`. Warna terang dan gelap cukup diganti di dua blok pertama. Huruf Plus Jakarta Sans disimpan lokal (lisensi OFL, `jakarta-LICENSE.txt`).
+
+## Akun
+
+- Email dan kata sandi, tanpa verifikasi dan tanpa pemulihan sandi.
+- Kata sandi diperberat dengan PBKDF2 di browser, lalu di-hash lagi dengan garam di server. Sandi asli tidak pernah dikirim.
+- Akun yang 5 hari tidak aktif dihapus oleh tugas terjadwal tiap jam. Lamanya diatur `MAKS_DIAM` di `server/index.js`.
+- Ruang ujian hanya menampilkan nama samaran, nomor kursi, jumlah soal, dan hari beruntun.
+
+## Coba di komputer sendiri
+
+```
+npx wrangler d1 migrations apply gaksiapcpns --local
+npx wrangler dev
+```
+
+Huruf Plus Jakarta Sans disimpan lokal (lisensi OFL, `jakarta-LICENSE.txt`).

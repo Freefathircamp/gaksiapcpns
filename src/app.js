@@ -6,7 +6,7 @@
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const L = 'ABCDE';
-  const KEY = 'skdprep.v1', SKEY = 'skdprep.sesi';
+  const KEY = AKUN.laci(), SKEY = AKUN.laciSesi();
   const PASS = { TWK: 65, TIU: 80, TKP: 166 };
   const MAXS = { TWK: 150, TIU: 175, TKP: 225 };
 
@@ -14,7 +14,8 @@
   const blank = () => ({ ans: {}, cat: {}, wrong: {}, tos: [], days: {}, seed: 1, set: {} });
   let ST;
   try { ST = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { ST = blank(); }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { toast('Penyimpanan penuh. Hapus riwayat TO lama di menu Progres.'); } };
+  const simpanLokal = () => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { toast('Penyimpanan penuh. Hapus riwayat TO lama di menu Progres.'); } };
+  const save = () => { simpanLokal(); AKUN.ubah(); };
   let SES = null;
   try { SES = JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { SES = null; }
   const saveSes = () => { if (SES) localStorage.setItem(SKEY, JSON.stringify(SES)); else localStorage.removeItem(SKEY); };
@@ -135,13 +136,16 @@
   const routes = {};
   const main = () => $('#main');
   function go(h) { if (location.hash === h) render(); else location.hash = h; }
+  let DENYUT = null; // penyegar ruang ujian di halaman depan
+  const TAMU_OK = 'gsc.tamu', tamu = () => { try { return localStorage.getItem(TAMU_OK) === '1'; } catch (e) { return true; } };
+  const baru = () => !AKUN.info && !tamu() && !Object.keys(ST.cat).length && !(SES && !SES.done);
   const URUT = ['home', 'latihan', 'to', 'materi', 'progres'];
   let lalu = 0;
   function render() {
     stopTimer();
     const [r, ...args] = location.hash.replace(/^#\/?/, '').split('/');
-    const fn = routes[r || 'home'] || routes.home;
-    const isi = () => { document.body.classList.remove('penuh'); $('#lapis').innerHTML = ''; window.scrollTo(0, 0); fn(...args.map(decodeURIComponent)); };
+    const fn = routes[r || 'home'] || routes.home; if (!r && baru()) { location.replace('#/depan'); return; }
+    const isi = () => { document.body.classList.remove('penuh'); clearInterval(DENYUT); $('#lapis').innerHTML = ''; window.scrollTo(0, 0); fn(...args.map(decodeURIComponent)); };
     const kini = URUT.indexOf(r || 'home') < 0 ? 10 + args.length : URUT.indexOf(r || 'home') + args.length * 5;
     document.documentElement.classList.toggle('mundur', kini < lalu); lalu = kini;
     if (document.startViewTransition && !VIZ.diam() && !document.hidden) { const v = document.startViewTransition(isi); [v.ready, v.finished].forEach((p) => p.catch(() => {})); } else isi();
@@ -189,6 +193,11 @@
     const twk = acc(['TWK']), tiu = acc(Object.keys(ST.cat).filter((k) => k.startsWith('TIU:'))), tk = ST.cat.TKP;
     return { TWK: twk == null ? null : Math.round(twk * 150), TIU: tiu == null ? null : Math.round(tiu * 175), TKP: tk && tk.n >= 5 ? Math.round((tk.p / tk.n) * 45) : null };
   }
+  // satu ajakan kecil untuk yang belum punya akun atau akunnya sudah dihapus
+  function ajakan() {
+    const [j, t] = AKUN.putus ? ['Kursimu sudah dicabut atau sesinya habis', 'Progres di HP ini masih aman. Masuk lagi, atau daftar ulang dan progresnya ikut.'] : !AKUN.info && !ST.set.nanti && Object.keys(ST.cat).length ? ['Progresmu cuma ada di perangkat ini', 'Ambil kursi gratis supaya bisa dilanjut dari HP atau laptop lain.'] : [];
+    return j ? `<div class="form" style="padding:14px 16px"><b>${j}</b><p class="redup kecil" style="margin:2px 0 10px">${t}</p><div style="display:flex;gap:8px"><button type="button" class="btn utama" style="flex:1" data-go="#/depan">${AKUN.putus ? 'Masuk atau daftar' : 'Ambil kursi'}</button><button type="button" class="btn" id="nanti">${AKUN.putus ? 'Lanjut tanpa akun' : 'Nanti'}</button></div></div>` : '';
+  }
   const RADAR = [['verbal', 'Verbal'], ['numerik', 'Numerik'], ['deret', 'Deret'], ['logika', 'Logika'], ['analitis', 'Posisi'], ['figural', 'Figural']];
   const tiuRadar = () => VIZ.radar(RADAR.map(([c, l]) => { const s = ST.cat['TIU:' + c]; return { l, v: s && s.n ? pct(s.c, s.n) : 0, n: s ? s.n : 0 }; }));
   const GBR = {
@@ -207,7 +216,7 @@
     const h1 = !ada.length ? 'Yuk mulai latihan pertamamu.' : !kr.length ? (P.to ? 'Lolos semua ambang. Jaga terus.' : 'Latihanmu sudah di atas ambang.') : kr.length > 1 ? `${kr.map((x) => x[0]).join(' dan ')} masih di bawah ambang.` : k0 === 'TKP' ? `TKP kurang ${d0} poin lagi, terus lolos.` : `Kurang ${n0 === 1 ? 'satu' : n0} soal ${k0} lagi, terus lolos.`;
     const S = SES && !SES.done ? SES : null, nj = S ? Object.keys(S.a).length : 0;
     const tgl = P.to && new Date(P.to.ts).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
-    tulis(`<section class="tumpuk" style="gap:18px"><div class="tumpuk" style="gap:8px"><p class="redup" style="font-weight:600">${salam}, calon Prakom BPS${st > 1 ? `. ${st} hari beruntun` : ''}</p><h1>${h1}</h1></div>
+    tulis(`<section class="tumpuk" style="gap:18px"><div class="tumpuk" style="gap:8px"><p class="redup" style="font-weight:600">${salam}, ${AKUN.info ? esc(AKUN.info.nama) : 'pejuang NIP'}${st > 1 ? `. ${st} hari beruntun` : ''}</p><h1>${h1}</h1></div>${ajakan()}
       ${S ? `<div class="form" style="display:flex;align-items:center;gap:14px;padding:14px"><span class="teks" style="flex:1;min-width:0"><b style="font-size:17px">${esc(S.title)}</b><span class="redup kecil">${nj} dari ${S.ids.length} soal${S.kind === 'to' ? ', sisa ' + fmtTime(remaining()) : ''}</span><span class="rel" style="margin-top:8px"><i style="width:${pct(nj, S.ids.length)}%"></i></span></span><button type="button" class="btn utama" data-go="#/sesi">Lanjutkan</button></div>` : !ada.length ? `<button type="button" class="btn utama" data-pr="tiu:deret">Coba 15 soal deret angka</button>` : ''}</section>
       <section class="pita"><div class="judul" style="margin-bottom:18px"><h2>${P.to ? 'Try out terakhir' : 'Perkiraan dari latihan'}</h2>${tgl ? `<span style="color:var(--di-pita2)">${tgl}</span>` : ''}</div>
       <div class="tiga">${VIZ.gauge('TWK', P.TWK, 150, 65)}${VIZ.gauge('TIU', P.TIU, 175, 80)}${VIZ.gauge('TKP', P.TKP, 225, 166)}</div>
@@ -215,6 +224,7 @@
       ${P.to ? '<button type="button" class="btn putih" id="bh">Buka hasil</button>' : '<button type="button" class="btn putih" data-go="#/to">Mulai try out</button>'}</div></section>
       <div class="dua"><section>${judul('Area lemah', 'akurasi semua latihan')}<div class="form lemah">${WEAK.map((c) => { const a = akCat('TIU:' + c); return `<button type="button" data-pr="tiu:${c}">${GBR[c]}<span><span class="ang">${a == null ? '–' : a + '%'}</span><b style="display:block;margin-top:4px">${NAMA[c]}</b></span></button>`; }).join('')}</div></section>
       <section>${judul('Lanjut ke mana?')}<div class="form">${[['#/review', 'ulang', 'Ulangi soal salah', 'Keluar setelah benar dua kali', wq], ['#/to', 'jam', 'Try out baru', 'SKD 110 soal, SKB 100 soal', ''], ['#/bank', 'cari', 'Jelajah bank soal', 'Cari berdasarkan kata atau bagian', BANK.length]].map(([h, i, a, b, n]) => `<a class="baris" href="${h}">${ik(i)}<span class="teks"><b>${a}</b><span class="redup kecil">${b}</span></span>${n === '' ? '' : `<span class="ang" style="font-size:26px">${n}</span>`}</a>`).join('')}</div></section></div>`);
+    if ($('#nanti')) $('#nanti').onclick = () => { if (AKUN.putus) { AKUN.lepas(); location.reload(); return; } ST.set.nanti = 1; save(); render(); };
     if ($('#bh')) $('#bh').onclick = () => openHistory(ST.tos.indexOf(P.to));
   };
 
@@ -565,7 +575,7 @@
       <section><div class="judul"><h2>14 hari terakhir</h2><span><span class="ang" style="font-size:26px">${h14.total}</span> <span class="redup kecil">soal</span></span></div><div class="form" style="padding:14px 12px 10px">${h14.html}</div></section>
       <section>${judul('12 minggu terakhir')}<div class="form" style="padding:14px 14px 12px">${VIZ.heat(ST.days)}</div></section></div>
       ${T.length ? `<section>${judul('Akurasi dan waktu per topik')}<table class="data"><thead><tr><th scope="col" style="width:40%">Topik</th><th scope="col">Soal</th><th scope="col">Akurasi</th><th scope="col">Detik</th></tr></thead><tbody>${T.map(([a, b, c, d]) => `<tr><th scope="row">${esc(a).replace(/\//g, '/<wbr>')}</th><td>${b}</td><td><b>${c}%</b></td><td>${d}</td></tr>`).join('')}</tbody></table><p class="kecil redup" style="margin-top:10px">Jatah SKD sekitar 55 detik per soal. TKP dihitung dari persen nilai maksimal.</p></section>` : ''}
-      <section class="form" style="padding:20px 18px"><h2>Cadangan data</h2><p class="redup" style="margin:6px 0 16px">Progres cuma tersimpan di browser ini. Ekspor sesekali, terutama sebelum ganti HP.</p><div class="deret-tombol"><button type="button" class="btn utama" id="exp">${ik('unduh')}Ekspor</button><button type="button" class="btn" id="bimp">${ik('unggah')}Impor</button></div><input type="file" id="imp" accept=".json" hidden><button type="button" id="rst" style="min-height:44px;margin-top:10px;color:var(--merah);font-weight:600">Hapus semua progres</button></section>`);
+      <section class="form" style="padding:20px 18px"><h2>Cadangan data</h2><p class="redup" style="margin:6px 0 16px">${AKUN.info ? 'Progresmu tersimpan di akun dan di perangkat ini. Akun dihapus setelah 5 hari tidak aktif, jadi ekspor kalau mau libur lama.' : 'Progres cuma tersimpan di browser ini. Ekspor sesekali, terutama sebelum ganti HP.'}</p><div class="deret-tombol"><button type="button" class="btn utama" id="exp">${ik('unduh')}Ekspor</button><button type="button" class="btn" id="bimp">${ik('unggah')}Impor</button></div><input type="file" id="imp" accept=".json" hidden><button type="button" id="rst" style="min-height:44px;margin-top:10px;color:var(--merah);font-weight:600">Hapus semua progres</button></section>`);
     $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(ST)], { type: 'application/json' })); a.download = 'cadangan-belajar-skd-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Cadangan diekspor.'); };
     $('#bimp').onclick = () => $('#imp').click();
     $('#imp').onchange = async (e) => {
@@ -575,6 +585,84 @@
       ST = Object.assign(blank(), d); save(); tema(); toast('Progres diimpor.'); render();
     };
     $('#rst').onclick = async () => { if (await tanya('Hapus semua progres?', 'Akurasi, riwayat try out, dan antrean soal salah hilang permanen. Ekspor dulu kalau ragu.', 'Hapus semua')) { const set = ST.set; ST = blank(); ST.set = set; SES = null; save(); saveSes(); toast('Progres dihapus.'); render(); } };
+  };
+
+  // ---------- halaman depan ----------
+  const kursiHtml = (o, i) => `<button type="button" class="meja-cat${o.online ? ' nyala' : ''}${AKUN.info && AKUN.info.kursi === o.kursi ? ' aku' : ''}" data-i="${i}" aria-label="Kursi ${o.kursi}, ${esc(o.nama)}, ${o.online ? 'lagi belajar' : 'tidak sedang belajar'}"><span class="layar"><b class="ang">${o.hari}</b></span><span class="nyawa">${[1, 2, 3, 4, 5].map((n) => `<i${n <= o.sisa ? ' class="on"' : ''}></i>`).join('')}</span><span class="nm">${esc(o.nama.split(' ').slice(0, 2).join(' '))}</span></button>`;
+  const detailKursi = (o) => `<b>${esc(o.nama)}, kursi ${o.kursi}</b><br>${o.online ? 'Lagi belajar' : o.sisa >= 5 ? 'Baru saja istirahat' : `Kursi dicabut ${o.sisa} hari lagi kalau tidak muncul`}. ${o.hari ? o.hari + ' soal hari ini' : 'Belum mulai hari ini'}${o.runtun > 1 ? `, ${o.runtun} hari beruntun` : ''}.`;
+  async function isiRuang() {
+    let R; try { R = await AKUN.ruang(); } catch (e) { if ($('#ruang') && !$('.meja-cat')) { $('#rket').textContent = 'Ruang ujian belum bisa dibuka. Kamu tetap bisa belajar tanpa akun.'; } return; }
+    const el = $('#ruang'); if (!el) return;
+    const lebar = matchMedia('(min-width:900px)').matches, kolom = lebar ? 6 : 4, n = Math.max(kolom * 3, Math.ceil((R.orang.length + 1) / kolom) * kolom), pilih = +el.dataset.pilih || 0;
+    $('#rn').innerHTML = [[R.belajar, 'lagi belajar'], [R.total, 'punya kursi'], [R.soal, 'soal hari ini']].map(([a, b]) => `<p><span class="ang">${a}</span>${b}</p>`).join('');
+    el.innerHTML = R.orang.map(kursiHtml).join('') + Array.from({ length: n - R.orang.length }, (_, k) => (k === 0 && !AKUN.info ? '<button type="button" class="meja-cat kosong ajak" data-ke="form"><span class="layar">+</span><span class="nm">Kursimu?</span></button>' : '<span class="meja-cat kosong" aria-hidden="true"><span class="layar"></span><span class="nm">kosong</span></span>')).join('');
+    const sorot = (i) => { el.dataset.pilih = i; $$('.meja-cat[data-i]', el).forEach((b) => b.classList.toggle('sorot', +b.dataset.i === i)); $('#rket').innerHTML = detailKursi(R.orang[i]); };
+    if (R.orang.length) sorot(Math.min(pilih, R.orang.length - 1)); else $('#rket').innerHTML = '<b>Ruangannya masih kosong.</b><br>Kursi nomor 1 belum ada yang punya.';
+    $$('.meja-cat[data-i]', el).forEach((b) => b.onclick = () => { el.dataset.diam = 1; sorot(+b.dataset.i); });
+    $$('[data-ke=form]', el).forEach((b) => b.onclick = keForm);
+    el.ganti = () => { if (!el.dataset.diam && R.orang.length > 1 && !VIZ.diam()) sorot(((+el.dataset.pilih || 0) + 1) % R.orang.length); };
+    $('#rajin').innerHTML = R.rajin.length ? judul('Paling rajin hari ini', 'jumlah soal') + `<ol class="form">${R.rajin.map((o, i) => `<li class="baris"><span class="ang" style="font-size:24px;width:26px;color:var(--aksi)">${i + 1}</span><b style="flex:1">${esc(o.nama)}</b><span class="ang" style="font-size:24px">${o.n}</span></li>`).join('')}</ol>` : '';
+  }
+  const keForm = () => { const f = $('#fe'); f.scrollIntoView({ behavior: VIZ.diam() ? 'auto' : 'smooth', block: 'center' }); f.focus({ preventScroll: true }); };
+  function cicip() {
+    const jenis = ['deret', 'silogisme', 'figural', 'deret', 'analitis'], q = getQ(freshGen(jenis[cicip.n = ((cicip.n == null ? -1 : cicip.n) + 1) % jenis.length])), el = $('#cicip'); if (!q || !el) return;
+    const gbr = (a) => { el.innerHTML = `<div class="tumpuk" data-tp="${esc(q.tp)}" style="gap:16px"><p class="redup" style="font-weight:600">TIU, ${esc(q.tp)}</p><div class="tanya">${q.q}</div>${opsiHtml(q, a, a != null, a != null)}${a == null ? '' : `<h2 style="color:var(--${a === q.k ? 'hijau' : 'merah'})">${a === q.k ? 'Benar. Kelihatannya kamu agak siap.' : 'Belum tepat, jawabannya ' + L[q.k] + '. Makanya latihan di sini.'}</h2><div class="bahas"><div class="etext">${q.e}</div></div>`}<button type="button" class="btn${a == null ? '' : ' utama'}" id="cl">${a == null ? 'Ganti soal' : 'Soal lain'}</button></div>`; VIZ.hidupkan(el); $$('.opt', el).forEach((b) => b.onclick = () => gbr(+b.dataset.k)); $('#cl').onclick = cicip; };
+    gbr(null);
+  }
+  routes.depan = function () {
+    if (AKUN.info && !AKUN.putus) return go('#/akun');
+    document.body.classList.add('penuh');
+    let mode = AKUN.putus ? 'masuk' : 'daftar'; const bawa = AKUN.adaTamu();
+    tulis(`<div class="depan"><header class="atas">${MEREK}<div style="display:flex;align-items:center;gap:4px"><button type="button" class="btn" id="km" style="min-height:44px;padding:6px 16px">Masuk</button></div></header>
+      <div class="depan-atas"><section class="tumpuk" style="gap:16px"><h1 class="raksasa">Gak siap CPNS? Sama. Belajar bareng di sini.</h1><p style="font-size:18px;max-width:46ch" class="redup">Latihan SKD buat semua formasi dan SKB Pranata Komputer. Gratis semuanya, pembahasannya bisa diputar langkah demi langkah.</p>
+      <form class="form" id="form" novalidate><div class="tab" id="fm" style="margin:0;padding:0;overflow:visible"></div>
+      <label>Email<input class="isian" id="fe" type="email" autocomplete="email" inputmode="email" required></label>
+      <label>Kata sandi<span style="position:relative;display:block"><input class="isian" id="fp" type="password" minlength="8" required style="padding-right:84px"><button type="button" id="fl" aria-pressed="false" style="position:absolute;right:4px;top:4px;min-height:44px;padding:0 12px;font-weight:700;color:var(--aksi)">Lihat</button></span></label>
+      ${bawa ? '<label class="centang"><input type="checkbox" id="fb" checked><span>Bawa progres yang sudah ada di perangkat ini</span></label>' : ''}
+      <p id="fg" role="alert" class="galat" hidden></p><button type="submit" class="btn utama lebar" id="fk"></button><p class="kecil redup" id="fc"></p></form>
+      <button type="button" class="btn lebar" id="tk">Coba dulu tanpa akun</button></section>
+      <section class="pita ruang"><div class="judul"><h2>Ruang ujian</h2><span style="color:var(--di-pita2)" class="kecil">langsung, sekarang</span></div><div id="rn" class="rn"></div><p class="kecil" style="color:var(--di-pita2)">Angka di layar: soal hari ini. Strip oranye: sisa hari sebelum kursi dicabut.</p><div id="ruang" class="denah"></div><p id="rket" class="rket" aria-live="off">Membuka ruang ujian…</p></section></div>
+      <div class="depan-isi"><section>${judul('Coba satu soal', 'langsung kerjakan')}<div id="cicip"></div></section>
+      <div class="tumpuk jauh"><section id="rajin"></section>
+      <section>${judul('Aturannya cuma satu')}<div class="form" style="padding:18px 16px"><p><b>Lima hari gak muncul, kursi dicabut.</b> Akun dan progresnya dihapus otomatis, biar kursinya bisa dipakai orang lain.</p><div class="lima">${[1, 2, 3, 4, 5].map((n) => `<span><i style="opacity:${(1.12 - n * 0.18).toFixed(2)}"></i>Hari ${n}</span>`).join('')}</div><p class="kecil redup">Cukup buka webnya sambil masuk akun, hitungannya mulai lagi dari awal. Progres di HP kamu tetap ada, jadi kalau kena cabut tinggal daftar ulang.</p></div></section>
+      <section>${judul('Yang kelihatan orang lain')}<div class="form" style="padding:18px 16px"><p>Cuma nama samaran, nomor kursi, jumlah soal, dan hari beruntun. Emailmu tidak pernah ditampilkan, dan namamu bisa disembunyikan kapan saja.</p></div></section></div></div>
+      <footer class="kecil redup"><p>Web latihan pribadi yang dibuka untuk umum. Bukan situs resmi BKN, BPS, atau instansi mana pun.</p><p>Yang disimpan: email, kata sandi yang sudah diacak satu arah, dan progres belajar. Alamat IP dicatat dalam bentuk acak maksimal sekitar sehari untuk menahan percobaan masuk beruntun. Tidak ada email yang dikirim, jadi kata sandi yang lupa tidak bisa dipulihkan.</p></footer></div>`);
+    const pasang = () => {
+      const d = mode === 'daftar';
+      $('#fm').innerHTML = [['daftar', 'Ambil kursi'], ['masuk', 'Masuk']].map(([m, l]) => `<button type="button" data-m="${m}" aria-pressed="${m === mode}">${l}</button>`).join('');
+      $('#fk').textContent = d ? 'Ambil kursi gratis' : 'Masuk'; $('#fp').autocomplete = d ? 'new-password' : 'current-password';
+      $('#fc').textContent = d ? 'Kata sandi minimal 8 karakter. Tidak ada verifikasi email, jadi ingat baik-baik.' : 'Lupa kata sandi? Tidak bisa dipulihkan. Daftar pakai email lain, atau tunggu 5 hari sampai akunnya terhapus.';
+      $('#fg').hidden = true; $$('#fm button').forEach((b) => b.onclick = () => { mode = b.dataset.m; pasang(); });
+    };
+    pasang();
+    $('#km').onclick = () => { mode = 'masuk'; pasang(); keForm(); };
+    $('#fl').onclick = () => { const p = $('#fp'), on = p.type === 'password'; p.type = on ? 'text' : 'password'; $('#fl').textContent = on ? 'Tutup' : 'Lihat'; $('#fl').setAttribute('aria-pressed', on); };
+    $('#tk').onclick = () => { try { localStorage.setItem(TAMU_OK, '1'); } catch (e) { /* tetap lanjut */ } if (AKUN.putus) { AKUN.lepas(); location.hash = '#/'; location.reload(); return; } go('#/'); };
+    $('#form').onsubmit = async (e) => {
+      e.preventDefault(); const em = $('#fe').value.trim(), pw = $('#fp').value, g = $('#fg'), k = $('#fk'), galat = (t, f) => { g.textContent = t; g.hidden = false; if (f) f.focus(); };
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return galat('Cek lagi emailnya, contoh: nama@gmail.com.', $('#fe'));
+      if (pw.length < 8) return galat('Kata sandi minimal 8 karakter.', $('#fp'));
+      const t = k.textContent; k.disabled = true; k.textContent = mode === 'daftar' ? 'Menyiapkan kursi…' : 'Membuka pintu…'; g.hidden = true;
+      try { if (mode === 'daftar') await AKUN.daftar(em, pw, !$('#fb') || $('#fb').checked); else await AKUN.masuk(em, pw, $('#fb') && $('#fb').checked); try { sessionStorage.setItem('gsc.salam', mode); } catch (x) { /* tidak penting */ } location.hash = '#/'; location.reload(); } catch (x) { galat(x.message); k.disabled = false; k.textContent = t; if (x.kode === 409) { mode = 'masuk'; pasang(); galat(x.message); } }
+    };
+    cicip(); isiRuang(); let d = 0; DENYUT = setInterval(() => { if (document.hidden) return; d++; const r = $('#ruang'); if (d % 8 === 0) isiRuang(); else if (r && r.ganti) r.ganti(); }, 3500);
+  };
+
+  // ---------- akun ----------
+  routes.akun = function () {
+    const a = AKUN.info; if (!a || AKUN.putus) return go('#/depan');
+    kepala('', '#/', 'Beranda');
+    tulis(`<section class="pita ruang" style="max-width:760px;width:100%"><p style="color:var(--di-pita2);font-weight:600">Kursi ${a.kursi}</p><h1 id="nm" style="margin:4px 0 14px">${esc(a.nama)}</h1><button type="button" class="btn putih" id="ac">Acak nama lagi</button></section>
+      <section style="max-width:760px;width:100%">${judul('Ruang ujian', 'langsung, sekarang')}<div class="pita ruang"><div id="rn" class="rn"></div><p class="kecil" style="color:var(--di-pita2)">Angka di layar: soal hari ini. Strip oranye: sisa hari sebelum kursi dicabut.</p><div id="ruang" class="denah"></div><p id="rket" class="rket">Membuka ruang ujian…</p></div></section>
+      <section id="rajin" style="max-width:760px;width:100%"></section>
+      <section style="max-width:760px;width:100%">${judul('Akun')}<div class="form"><div class="baris"><span class="teks"><b>Email</b><span class="redup kecil" style="overflow-wrap:anywhere">${esc(a.email)}</span></span></div><label class="baris centang"><span class="teks"><b>Tampilkan aku di ruang ujian</b><span class="redup kecil">Yang terlihat cuma nama samaran dan jumlah soal</span></span><input type="checkbox" id="tp"${a.tampil ? ' checked' : ''}></label><button type="button" class="baris" id="kl"><b style="flex:1">Keluar</b>${ik('kanan')}</button></div>
+      <button type="button" id="hp" style="min-height:44px;margin-top:10px;color:var(--merah);font-weight:600">Hapus akun</button></section>`);
+    const coba = async (f, t) => { try { await f(); if (t) toast(t); return true; } catch (e) { toast(e.message); return false; } };
+    $('#ac').onclick = async () => { if (await coba(() => AKUN.atur({ acak: true }))) { $('#nm').textContent = AKUN.info.nama; isiRuang(); } };
+    $('#tp').onchange = async (e) => { const v = e.target.checked; if (await coba(() => AKUN.atur({ tampil: v }), v ? 'Kamu terlihat di ruang ujian.' : 'Namamu disembunyikan.')) isiRuang(); else e.target.checked = !v; };
+    $('#kl').onclick = async () => { if (await tanya('Keluar dari akun ini?', 'Progres sudah tersimpan di akun dan dihapus dari perangkat ini. Sesi yang belum selesai ikut hilang.', 'Keluar') && await coba(AKUN.keluar)) { location.hash = '#/depan'; location.reload(); } };
+    $('#hp').onclick = async () => { if (await tanya('Hapus akun?', 'Akun, kursi, dan progres di server hilang sekarang juga. Progres di perangkat ini tetap ada.', 'Hapus akun') && await coba(AKUN.hapus)) { location.hash = '#/'; location.reload(); } };
+    isiRuang(); let d = 0; DENYUT = setInterval(() => { if (document.hidden) return; d++; const r = $('#ruang'); if (d % 8 === 0) isiRuang(); else if (r && r.ganti) r.ganti(); }, 3500);
   };
 
   // ---------- umum ----------
@@ -592,10 +680,20 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushTime(); else qStart = Date.now(); });
   new ResizeObserver(() => document.documentElement.style.setProperty('--navh', innerWidth >= 900 ? '0px' : $('#nav').offsetHeight + 'px')).observe($('#nav'));
 
+  // ---------- akun: tombol kepala dan sinkron ----------
+  function tombolAkun() { const b = $('#akun'); b.setAttribute('aria-label', AKUN.info ? 'Akun ' + AKUN.info.nama : 'Masuk atau daftar'); b.href = AKUN.info && !AKUN.putus ? '#/akun' : '#/depan'; b.classList.toggle('ada', !!AKUN.info && !AKUN.putus); }
+  const ringkas = () => ({ total: Object.values(ST.cat).reduce((a, s) => a + s.n, 0), hari: today(), hariN: ST.days[today()] || 0, runtun: streak() });
+  const pasangAkun = () => AKUN.pasang({
+    ambil: () => ST, ringkas, profil: () => { tombolAkun(); if (/^#?\/?$/.test(location.hash)) render(); },
+    ganti: (d) => { const set = ST.set; ST = Object.assign(blank(), d); ST.set = Object.assign({}, d.set, set); simpanLokal(); if (!(SES && !SES.done && location.hash.startsWith('#/sesi')) && !$('#lapis').firstChild) render(); },
+    putus: () => { tombolAkun(); if (/^#?\/?$/.test(location.hash)) render(); else toast('Sesi akun habis. Progres tetap tersimpan di perangkat ini.'); },
+  });
+
   // ---------- muat data ----------
   Promise.all(['bank-1.json', 'bank-2.json', 'bank-3.json', 'bank-4.json', 'extras.json'].map((f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); }))).then((parts) => {
     BANK = [].concat(...parts); BANK.forEach((q) => (BY[q.id] = q));
-    render();
+    tombolAkun(); render(); pasangAkun();
+    try { const m = sessionStorage.getItem('gsc.salam'); sessionStorage.removeItem('gsc.salam'); if (m && AKUN.info) toast(m === 'daftar' ? `Kursi ${AKUN.info.kursi} punyamu. Halo, ${AKUN.info.nama}!` : `Halo lagi, ${AKUN.info.nama}.`); } catch (e) { /* tidak penting */ }
   }).catch(() => { document.body.classList.remove('penuh'); main().innerHTML = '<p>Gagal memuat bank soal. Periksa koneksi lalu muat ulang halaman.</p>'; });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

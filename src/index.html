@@ -5,17 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gak Siap CPNS</title>
 <meta name="theme-color" content="#E9F1F4">
+<meta name="description" content="Latihan SKD dan SKB Pranata Komputer gratis, dengan try out ala CAT dan pembahasan yang bisa diputar langkah demi langkah.">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preload" href="jakarta.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gaya.css">
-<script>try{var t=(JSON.parse(localStorage.getItem('skdprep.v1')||'{}').set||{}).theme}catch(e){}document.documentElement.dataset.tema=(t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches)?'gelap':'terang'</script>
+<script>try{var a=JSON.parse(localStorage.getItem('gsc.akun')||'null'),t=(JSON.parse(localStorage.getItem('skdprep.v1'+(a?':'+a.id:''))||'{}').set||{}).theme}catch(e){}document.documentElement.dataset.tema=(t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches)?'gelap':'terang'</script>
 </head>
 <body>
 <div class="app ber-nav">
-<header class="atas" id="atas"><a class="merek" href="#/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M6.6 22.4a10.5 10.5 0 1 1 14.8 0" fill="none" stroke="var(--aksi)" stroke-width="5"/><path d="M20.2 3.2l-4.4 7.6" stroke="var(--penanda)" stroke-width="4" stroke-linecap="round"/></svg>Gak Siap CPNS</a><button type="button" id="theme" class="ikon" aria-label="Ganti mode terang atau gelap"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button></header>
+<header class="atas" id="atas"><a class="merek" href="#/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M6.6 22.4a10.5 10.5 0 1 1 14.8 0" fill="none" stroke="var(--aksi)" stroke-width="5"/><path d="M20.2 3.2l-4.4 7.6" stroke="var(--penanda)" stroke-width="4" stroke-linecap="round"/></svg>Gak Siap CPNS</a><div style="display:flex"><a id="akun" class="ikon" href="#/depan" aria-label="Masuk atau daftar"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg></a><button type="button" id="theme" class="ikon" aria-label="Ganti mode terang atau gelap"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button></div></header>
 <main class="isi" id="main"><p class="redup">Memuat bank soal…</p></main>
 <nav class="nav" id="nav" aria-label="Menu utama">
 <a href="#/" data-n="home"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>Beranda</a>
@@ -30,6 +31,7 @@
 <script src="gen.js"></script>
 <script src="viz.js"></script>
 <script src="materi.js"></script>
+<script src="akun.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
