@@ -1,5 +1,5 @@
 // API akun Gak Siap CPNS. Berkas statis dilayani langsung oleh Cloudflare; hanya /api/* yang lewat sini.
-const HARI = 864e5, MAKS_DIAM = 5 * HARI, ONLINE = 6 * 60e3, MAKS_BADAN = 700_000;
+const HARI = 864e5, MAKS_DIAM = 5 * HARI, ONLINE = 6 * 60e3, MAKS_BADAN = 700_000, GAYA = 6;
 const HEWAN = 'Rusa Elang Tupai Kancil Komodo Kucing Panda Penyu Lebah Semut Bangau Gajah Kelinci Kuskus Tapir Merak Lutung Trenggiling Anoa Beruang Hiu Musang Kakaktua Jalak'.split(' ');
 const SIFAT = 'Tekun Rajin Santuy Gigih Cermat Kalem Sigap Ulet Jeli Tangguh Ceria Fokus Telaten Mantap Gesit Sabar Optimis Teliti'.split(' ');
 
@@ -34,7 +34,7 @@ function sama(a, b) { if (a.length !== b.length) return false; let x = 0; for (l
 
 const balas = (isi, kode = 200, kue) => new Response(JSON.stringify(isi), { status: kode, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(kue ? { 'set-cookie': kue } : {}) } });
 const kue = (t) => `sesi=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${t ? MAKS_DIAM / 1000 : 0}`;
-const profil = (a) => ({ id: a.id, email: a.email, nama: a.nama, kursi: a.kursi, tampil: !!a.tampil });
+const profil = (a) => ({ id: a.id, email: a.email, nama: a.nama, kursi: a.kursi, tampil: !!a.tampil, gaya: gayaOrang(a), ikutTo: !!a.ikut_to });
 
 async function badan(req) {
   if (!(req.headers.get('content-type') || '').startsWith('application/json')) throw new Galat(415, 'Format tidak didukung.');
@@ -81,25 +81,52 @@ async function siapa(req, env) {
 }
 async function wajib(req, env) { const a = await siapa(req, env); if (!a) throw new Galat(401, 'Sesi habis. Masuk lagi, ya.'); return a; }
 
-let RUANG = null, RUANG_T = 0;
-async function ruang(env) {
-  const kini = Date.now(); if (RUANG && kini - RUANG_T < 10e3) return RUANG;
+// Ruang ujian: 24 kursi per ruang. Tanpa nomor ruang, yang dibuka ruang paling ramai.
+const ISI_RUANG = 24, JEDA = 10e3;
+let RUANG = {}, PAPAN = null; // simpanan 10 detik supaya banyak penonton tidak membebani database
+const lupaRuang = () => { RUANG = {}; PAPAN = null; };
+const gayaOrang = (a) => (a.gaya >= 0 ? a.gaya : a.kursi % GAYA);
+async function ruang(env, no) {
+  const kini = Date.now(), ada = RUANG[no]; if (ada && kini - ada.t < JEDA) return ada.isi;
   const hidup = kini - MAKS_DIAM, tgl = tanggalWIB(kini);
-  const [j, o, r] = await env.DB.batch([
-    env.DB.prepare('SELECT COUNT(*) total, COALESCE(SUM(terakhir > ?1), 0) belajar, COALESCE(SUM(CASE WHEN hari = ?2 THEN hari_n ELSE 0 END), 0) soal FROM akun WHERE terakhir > ?3').bind(kini - ONLINE, tgl, hidup),
-    env.DB.prepare('SELECT nama, kursi, hari, hari_n, runtun, total, terakhir FROM akun WHERE terakhir > ? AND tampil = 1 ORDER BY terakhir DESC LIMIT 60').bind(hidup),
+  const [j, m, r] = await env.DB.batch([
+    env.DB.prepare('SELECT COUNT(*) total, COALESCE(SUM(terakhir > ?1), 0) belajar, COALESCE(SUM(CASE WHEN hari = ?2 THEN hari_n ELSE 0 END), 0) soal, COALESCE(MAX(kursi), 1) maks FROM akun WHERE terakhir > ?3').bind(kini - ONLINE, tgl, hidup),
+    env.DB.prepare(`SELECT (kursi - 1) / ${ISI_RUANG} + 1 no FROM akun WHERE terakhir > ?1 AND tampil = 1 GROUP BY no ORDER BY SUM(terakhir > ?2) DESC, COUNT(*) DESC, no LIMIT 1`).bind(hidup, kini - ONLINE),
     env.DB.prepare('SELECT nama, hari_n n FROM akun WHERE terakhir > ? AND tampil = 1 AND hari = ? AND hari_n > 0 ORDER BY hari_n DESC LIMIT 5').bind(hidup, tgl),
   ]);
-  RUANG = {
-    ...j.results[0], rajin: r.results,
-    orang: o.results.map((a) => ({ nama: a.nama, kursi: a.kursi, hari: a.hari === tgl ? a.hari_n : 0, runtun: a.runtun, total: a.total, online: kini - a.terakhir < ONLINE, sisa: Math.max(1, Math.ceil((a.terakhir + MAKS_DIAM - kini) / HARI)) })),
+  const { maks, ...jumlah } = j.results[0], banyak = Math.ceil(maks / ISI_RUANG), n = Math.min(no || (m.results[0] || { no: 1 }).no, banyak);
+  const o = await env.DB.prepare('SELECT nama, kursi, hari, hari_n, runtun, total, terakhir, gaya FROM akun WHERE terakhir > ? AND tampil = 1 AND kursi BETWEEN ? AND ? ORDER BY kursi').bind(hidup, (n - 1) * ISI_RUANG + 1, n * ISI_RUANG).all();
+  const isi = {
+    ...jumlah, rajin: r.results, no: n, banyak,
+    orang: o.results.map((a) => ({ nama: a.nama, kursi: a.kursi, gaya: gayaOrang(a), hari: a.hari === tgl ? a.hari_n : 0, runtun: a.runtun, total: a.total, online: kini - a.terakhir < ONLINE, sisa: Math.max(1, Math.ceil((a.terakhir + MAKS_DIAM - kini) / HARI)) })),
   };
-  RUANG_T = kini; return RUANG;
+  if (Object.keys(RUANG).length > 50) RUANG = {};
+  RUANG[no] = { t: kini, isi }; return isi;
+}
+
+// Papan peringkat: 10 besar tiap papan. Angkanya dikirim browser, jadi ini hiburan, bukan penilaian.
+const seninWIB = (t) => { const d = new Date(t + 7 * 36e5); return new Date(d - ((d.getUTCDay() + 6) % 7) * HARI).toISOString().slice(0, 10); };
+async function papan(env, a) {
+  const kini = Date.now(), hidup = kini - MAKS_DIAM, minggu = seninWIB(kini), tgl = tanggalWIB(kini), kmrn = tanggalWIB(kini - HARI);
+  // hari beruntun cuma sah kalau masih nyambung sampai hari ini atau kemarin
+  const SAH = { poin: ['poin', 'minggu = ? AND poin > 0', [minggu]], to: ['to_skor', 'ikut_to = 1 AND to_skor > 0', []], runtun: ['runtun', '(hari = ? OR (hari = ? AND hari_n > 0)) AND runtun > 0', [tgl, kmrn]] };
+  if (!PAPAN || kini - PAPAN.t > JEDA || PAPAN.minggu !== minggu) {
+    const r = await env.DB.batch(Object.values(SAH).map(([k, w, b]) => env.DB.prepare(`SELECT nama, kursi, gaya, ${k} nilai FROM akun WHERE terakhir > ? AND tampil = 1 AND ${w} ORDER BY nilai DESC, kursi LIMIT 10`).bind(hidup, ...b)));
+    PAPAN = { t: kini, minggu, isi: Object.keys(SAH).map((k, i) => [k, r[i].results]) };
+  }
+  const milik = a && { poin: a.minggu === minggu ? a.poin : 0, to: a.ikut_to ? a.to_skor : 0, runtun: a.hari === tgl || (a.hari === kmrn && a.hari_n > 0) ? a.runtun : 0 };
+  const atas = a && await env.DB.batch(Object.entries(SAH).map(([id, [k, w, b]]) => env.DB.prepare(`SELECT COUNT(*) n FROM akun WHERE terakhir > ? AND tampil = 1 AND ${w} AND ${k} > ?`).bind(hidup, ...b, milik[id])));
+  const jadi = (id, v) => (id === 'poin' ? v / 4 : v);
+  return Object.fromEntries(PAPAN.isi.map(([id, L], i) => [id, {
+    isi: L.map((x) => ({ nama: x.nama, nilai: jadi(id, x.nilai), gaya: gayaOrang(x), saya: !!a && a.kursi === x.kursi })),
+    saya: a && milik[id] > 0 ? { pos: atas[i].results[0].n + 1, nilai: jadi(id, milik[id]) } : null,
+  }]));
 }
 
 const angka = (x, maks) => Math.max(0, Math.min(maks, Math.floor(+x) || 0));
 const RUTE = {
-  'GET ruang': async (req, env) => balas(await ruang(env)),
+  'GET ruang': async (req, env) => balas(await ruang(env, angka(new URL(req.url).searchParams.get('no'), 1e4))),
+  'GET papan': async (req, env) => balas(await papan(env, await siapa(req, env))),
   'GET saya': async (req, env) => { const a = await siapa(req, env); return balas({ akun: a && profil(a) }, 200, a ? kue(a.token) : undefined); },
   'POST daftar': async (req, env) => {
     const { email, kunci } = kredensial(await badan(req));
@@ -116,7 +143,7 @@ const RUTE = {
         if (i > 3 || !/UNIQUE/.test(String(e))) throw e;
       }
     }
-    RUANG = null;
+    lupaRuang();
     return balas({ akun: profil(await env.DB.prepare('SELECT * FROM akun WHERE id = ?').bind(id).first()) }, 201, kue(await bukaSesi(env, id)));
   },
   'POST masuk': async (req, env) => {
@@ -125,7 +152,7 @@ const RUTE = {
     const a = await env.DB.prepare('SELECT * FROM akun WHERE email = ? AND terakhir > ?').bind(email, Date.now() - MAKS_DIAM).first();
     const h = await hashSandi(kunci, a ? a.garam : 'kosong');
     if (!a || !sama(h, a.sandi)) throw new Galat(401, 'Email atau kata sandi salah. Kalau 5 hari tidak aktif, akunnya sudah dihapus dan kamu bisa daftar lagi.');
-    await env.DB.prepare('UPDATE akun SET terakhir = ? WHERE id = ?').bind(Date.now(), a.id).run(); RUANG = null;
+    await env.DB.prepare('UPDATE akun SET terakhir = ? WHERE id = ?').bind(Date.now(), a.id).run(); lupaRuang();
     return balas({ akun: profil(a) }, 200, kue(await bukaSesi(env, a.id)));
   },
   'POST keluar': async (req, env) => { const a = await siapa(req, env); if (a) await env.DB.prepare('DELETE FROM sesi WHERE token = ?').bind(await sha(a.token)).run(); return balas({ ok: true }, 200, kue('')); },
@@ -138,19 +165,21 @@ const RUTE = {
       if (await env.DB.prepare('SELECT 1 FROM akun WHERE lower(nama) = lower(?) AND id <> ?').bind(n, a.id).first()) throw new Galat(409, 'Nama itu sudah dipakai orang lain.');
       await env.DB.prepare('UPDATE akun SET nama = ? WHERE id = ?').bind(n, a.id).run();
     }
+    if (typeof d.ikutTo === 'boolean') await env.DB.prepare('UPDATE akun SET ikut_to = ? WHERE id = ?').bind(d.ikutTo ? 1 : 0, a.id).run();
+    if (Number.isInteger(d.gaya) && d.gaya >= 0 && d.gaya < GAYA) await env.DB.prepare('UPDATE akun SET gaya = ? WHERE id = ?').bind(d.gaya, a.id).run();
     if (typeof d.tampil === 'boolean') await env.DB.prepare('UPDATE akun SET tampil = ? WHERE id = ?').bind(d.tampil ? 1 : 0, a.id).run();
-    RUANG = null;
+    lupaRuang();
     return balas({ akun: profil(await env.DB.prepare('SELECT * FROM akun WHERE id = ?').bind(a.id).first()) });
   },
-  'DELETE saya': async (req, env) => { const a = await wajib(req, env); await badan(req); await hapusAkun(env, a.id); RUANG = null; return balas({ ok: true }, 200, kue('')); },
+  'DELETE saya': async (req, env) => { const a = await wajib(req, env); await badan(req); await hapusAkun(env, a.id); lupaRuang(); return balas({ ok: true }, 200, kue('')); },
   'GET progres': async (req, env) => { const a = await wajib(req, env); const p = await env.DB.prepare('SELECT versi, data FROM progres WHERE akun = ?').bind(a.id).first(); return balas(p || { versi: 0, data: null }); },
   'PUT progres': async (req, env) => {
     const a = await wajib(req, env), d = await badan(req), dasar = angka(d.versi, 1e9);
     if (typeof d.data !== 'string' || !/^(gz|js):/.test(d.data)) throw new Galat(400, 'Data progres tidak terbaca.');
     const r = await env.DB.prepare('INSERT INTO progres (akun, versi, data) SELECT ?1, ?2 + 1, ?3 WHERE ?2 = 0 OR EXISTS (SELECT 1 FROM progres WHERE akun = ?1) ON CONFLICT (akun) DO UPDATE SET versi = versi + 1, data = excluded.data WHERE progres.versi = ?2').bind(a.id, dasar, d.data).run();
     if (!r.meta.changes) { const p = await env.DB.prepare('SELECT versi, data FROM progres WHERE akun = ?').bind(a.id).first(); throw new Galat(409, 'Ada progres lebih baru dari perangkat lain.', p || { versi: 0, data: null }); }
-    const s = d.ringkas || {}, hari = /^\d{4}-\d\d-\d\d$/.test(s.hari) ? s.hari : '';
-    await env.DB.prepare('UPDATE akun SET total = ?, hari = ?, hari_n = ?, runtun = ? WHERE id = ?').bind(angka(s.total, 1e6), hari, angka(s.hariN, 2000), angka(s.runtun, 5000), a.id).run();
+    const s = d.ringkas || {}, hari = /^\d{4}-\d\d-\d\d$/.test(s.hari) ? s.hari : '', minggu = s.minggu === seninWIB(Date.now()) ? s.minggu : '';
+    await env.DB.prepare('UPDATE akun SET total = ?, hari = ?, hari_n = ?, runtun = ?, minggu = ?, poin = ?, to_skor = ? WHERE id = ?').bind(angka(s.total, 1e6), hari, angka(s.hariN, 2000), angka(s.runtun, 5000), minggu, minggu ? angka(s.poin, 40000) : 0, angka(s.to, 550), a.id).run();
     return balas({ versi: dasar + 1 }, 200, kue(a.token));
   },
 };

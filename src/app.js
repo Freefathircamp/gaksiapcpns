@@ -74,6 +74,8 @@
     const ok = isOk(q, c);
     s.n++; if (ok) s.c++; s.t += Math.min(sec || 0, 600); s.p += pts(q, c);
     const a = ST.ans[q.id] || (ST.ans[q.id] = { n: 0, c: 0 });
+    // poin papan peringkat: soal yang sama cuma dihitung sekali sehari. TKP dihitung benar kalau memilih opsi bernilai 5
+    const w = hariWIB(); if (!a.l || hariWIB(a.l) !== w) { const P = ST.poin || (ST.poin = {}), x = P[w] || (P[w] = { b: 0, s: 0 }); if (ok) x.b++; else x.s++; Object.keys(P).sort().slice(0, -14).forEach((k) => delete P[k]); }
     a.n++; if (ok) a.c++; a.l = Date.now(); a.x = c;
     const d = today(); ST.days[d] = (ST.days[d] || 0) + 1;
     const bad = q.s === 'TKP' ? pts(q, c) <= 3 : !ok;
@@ -188,6 +190,9 @@
   // ---------- menu harian ----------
   // Dibuat sekali per hari (tanggal WIB) dari area lemah, lalu tidak berubah sampai besok. Tiap jenis (j) cuma muncul sekali.
   const hariWIB = (t) => new Date((t || Date.now()) + 7 * 36e5).toISOString().slice(0, 10);
+  const seninWIB = () => { const d = new Date(Date.now() + 7 * 36e5); return new Date(d - ((d.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); };
+  // dikirim dalam seperempat poin: benar 4, salah -1
+  function poinMinggu() { const m = seninWIB(); let p = 0; Object.keys(ST.poin || {}).forEach((k) => { if (k >= m) p += ST.poin[k].b * 4 - ST.poin[k].s; }); return { minggu: m, poin: Math.max(0, p) }; }
   const waktunya = () => Object.entries(ST.wrong).filter(([id, w]) => getQ(id) && Date.now() - w.ts > (w.b ? 3 : 0.8) * 864e5).sort((a, b) => a[1].ts - b[1].ts).map((x) => x[0]);
   // akurasi ditarik ke 50% kalau datanya masih sedikit, supaya salah satu dari dua soal tidak langsung dicap terlemah
   const terlemah = (arr) => arr.map((x) => ({ ...x, r: (x.c + 2) / (x.n + 4) })).sort((a, b) => a.r - b.r || a.n - b.n)[0];
@@ -276,7 +281,9 @@
       ${ada.length === 3 ? '' : `<div class="deret-tombol" style="flex:1 1 100%"><button type="button" class="btn putih" data-to="skd">Try out SKD</button><button type="button" class="btn" data-to="${(belum.includes('TIU') ? 'TIU' : belum[0]).toLowerCase()}" style="background:transparent;color:#fff;border-color:var(--rel-pita)">Mini ${belum.includes('TIU') ? 'TIU' : belum[0]}</button></div>`}
       ${ada.length ? '<button type="button" class="btn putih" id="bh">Buka hasil</button>' : ''}</div></section>
       <div class="dua"><section>${judul('Area lemah', 'akurasi semua latihan')}<div class="form lemah">${WEAK.map((c) => { const a = akCat('TIU:' + c); return `<button type="button" data-pr="tiu:${c}">${GBR[c]}<span><span class="ang">${a == null ? '–' : a + '%'}</span><b style="display:block;margin-top:4px">${NAMA[c]}</b></span></button>`; }).join('')}</div></section>
-      <section>${judul('Lanjut ke mana?')}<div class="form">${[['#/review', 'ulang', 'Ulangi soal salah', 'Keluar setelah benar dua kali', wq], ['#/to', 'jam', 'Try out baru', 'SKD 110 soal, SKB 100 soal', ''], ['#/bank', 'cari', 'Jelajah bank soal', 'Cari berdasarkan kata atau bagian', BANK.length]].map(([h, i, a, b, n]) => `<a class="baris" href="${h}">${ik(i)}<span class="teks"><b>${a}</b><span class="redup kecil">${b}</span></span>${n === '' ? '' : `<span class="ang" style="font-size:26px">${n}</span>`}</a>`).join('')}</div></section></div>`);
+      <section>${judul('Lanjut ke mana?')}<div class="form">${[['#/review', 'ulang', 'Ulangi soal salah', 'Keluar setelah benar dua kali', wq], ['#/to', 'jam', 'Try out baru', 'SKD 110 soal, SKB 100 soal', ''], ['#/papan', 'podium', 'Papan peringkat', 'Poin mingguan, mulai lagi tiap Senin', ''], ['#/bank', 'cari', 'Jelajah bank soal', 'Cari berdasarkan kata atau bagian', BANK.length]].map(([h, i, a, b, n]) => `<a class="baris" href="${h}">${ik(i)}<span class="teks"><b>${a}</b><span class="redup kecil">${b}</span></span>${n === '' ? '' : `<span class="ang" style="font-size:26px">${n}</span>`}</a>`).join('')}</div></section></div>
+      <section class="ruangan" data-ruangan hidden>${judul('Ruang ujian', 'langsung, sekarang')}${wadahRuang(true)}<button type="button" class="btn lebar" data-go="#/ruang">Lihat seisi ruangan</button></section>`);
+    bukaRuang(true);
     if ($('#nanti')) $('#nanti').onclick = () => { if (AKUN.putus) { AKUN.lepas(); location.reload(); return; } ST.set.nanti = 1; save(); render(); };
     $$('[data-to]').forEach((b) => b.onclick = () => startTO(b.dataset.to));
     $$('[data-menu]').forEach((b) => b.onclick = () => mulaiMenu(+b.dataset.menu)); $$('[data-menu-to]').forEach((b) => b.onclick = () => startTO(b.dataset.menuTo));
@@ -647,21 +654,62 @@
   };
 
   // ---------- halaman depan ----------
-  const kursiHtml = (o, i) => `<button type="button" class="meja-cat${o.online ? ' nyala' : ''}${AKUN.info && AKUN.info.kursi === o.kursi ? ' aku' : ''}" data-i="${i}" aria-label="Kursi ${o.kursi}, ${esc(o.nama)}, ${o.online ? 'lagi belajar' : 'tidak sedang belajar'}"><span class="layar"><b class="ang">${o.hari}</b></span><span class="nyawa">${[1, 2, 3, 4, 5].map((n) => `<i${n <= o.sisa ? ' class="on"' : ''}></i>`).join('')}</span><span class="nm">${esc(o.nama.split(' ').slice(0, 2).join(' '))}</span></button>`;
   const detailKursi = (o) => `<b>${esc(o.nama)}, kursi ${o.kursi}</b><br>${o.online ? 'Lagi belajar' : o.sisa >= 5 ? 'Baru saja istirahat' : `Kursi dicabut ${o.sisa} hari lagi kalau tidak muncul`}. ${o.hari ? o.hari + ' soal hari ini' : 'Belum mulai hari ini'}${o.runtun > 1 ? `, ${o.runtun} hari beruntun` : ''}.`;
-  async function isiRuang() {
-    let R; try { R = await AKUN.ruang(); } catch (e) { if ($('#ruang') && !$('.meja-cat')) { $('#rket').textContent = 'Ruang ujian belum bisa dibuka. Kamu tetap bisa belajar tanpa akun.'; } return; }
-    const el = $('#ruang'); if (!el) return;
-    const lebar = matchMedia('(min-width:900px)').matches, kolom = lebar ? 6 : 4, n = Math.max(kolom * 3, Math.ceil((R.orang.length + 1) / kolom) * kolom), pilih = +el.dataset.pilih || 0;
-    $('#rn').innerHTML = [[R.belajar, 'lagi belajar'], [R.total, 'punya kursi'], [R.soal, 'soal hari ini']].map(([a, b]) => `<p><span class="ang">${a}</span>${b}</p>`).join('');
-    el.innerHTML = R.orang.map(kursiHtml).join('') + Array.from({ length: n - R.orang.length }, (_, k) => (k === 0 && !AKUN.info ? '<button type="button" class="meja-cat kosong ajak" data-ke="form"><span class="layar">+</span><span class="nm">Kursimu?</span></button>' : '<span class="meja-cat kosong" aria-hidden="true"><span class="layar"></span><span class="nm">kosong</span></span>')).join('');
-    const sorot = (i) => { el.dataset.pilih = i; $$('.meja-cat[data-i]', el).forEach((b) => b.classList.toggle('sorot', +b.dataset.i === i)); $('#rket').innerHTML = detailKursi(R.orang[i]); };
-    if (R.orang.length) sorot(Math.min(pilih, R.orang.length - 1)); else $('#rket').innerHTML = '<b>Ruangannya masih kosong.</b><br>Kursi nomor 1 belum ada yang punya.';
-    $$('.meja-cat[data-i]', el).forEach((b) => b.onclick = () => { el.dataset.diam = 1; sorot(+b.dataset.i); });
-    $$('[data-ke=form]', el).forEach((b) => b.onclick = keForm);
-    el.ganti = () => { if (!el.dataset.diam && R.orang.length > 1 && !VIZ.diam()) sorot(((+el.dataset.pilih || 0) + 1) % R.orang.length); };
-    $('#rajin').innerHTML = R.rajin.length ? judul('Paling rajin hari ini', 'jumlah soal') + `<ol class="form">${R.rajin.map((o, i) => `<li class="baris"><span class="ang" style="font-size:24px;width:26px;color:var(--aksi)">${i + 1}</span><b style="flex:1">${esc(o.nama)}</b><span class="ang" style="font-size:24px">${o.n}</span></li>`).join('')}</ol>` : '';
+  // satu ruang ujian per layar. RG.no = ruang yang dibuka (0 = biar server pilih yang paling ramai)
+  const RG = { no: 0, pilih: 0, tampak: 0, ringkas: false, hidup: null, orang: [] };
+  const kursiku = () => (AKUN.info && !AKUN.putus ? AKUN.info.kursi : 0);
+  const wadahRuang = (ringkas) => `<div id="rn" class="rn"></div>${ringkas ? '' : '<div id="rtab"></div>'}<div id="ruang"></div>${ringkas ? '' : '<p id="rket" class="rket" aria-live="polite">Membuka ruang ujian…</p>'}`;
+  function bukaRuang(ringkas) {
+    if (RG.hidup) RG.hidup.hentikan();
+    Object.assign(RG, { no: Math.ceil(kursiku() / 24), pilih: 0, tampak: 0, ringkas, hidup: null });
+    clearInterval(DENYUT); isiRuang(); DENYUT = setInterval(() => { if (!document.hidden) isiRuang(); }, 28000);
   }
+  async function isiRuang() {
+    let R; const minta = RG.no;
+    try { R = await AKUN.ruang(minta); } catch (e) { const k = $('#rket'); if (k && !RG.tampak) k.textContent = 'Ruang ujian belum bisa dibuka. Kamu tetap bisa belajar seperti biasa.'; return; }
+    const el = $('#ruang'); if (!el || minta !== RG.no) return;
+    RG.no = R.no; RG.orang = R.orang; const saya = kursiku(), o = { saya, ruang: R.no, ringkas: RG.ringkas, pilih: RG.pilih };
+    $('#rn').innerHTML = [[R.belajar, 'lagi belajar'], [R.total, 'punya kursi'], [R.soal, 'soal hari ini']].map(([a, b]) => `<p><span class="ang">${a}</span>${b}</p>`).join('');
+    const bungkus = el.closest('[data-ruangan]'); if (bungkus) bungkus.hidden = false;
+    const ket = () => { const k = $('#rket'), x = RG.orang.find((y) => y.kursi === RG.pilih); if (k) k.innerHTML = x ? detailKursi(x) : RG.orang.length ? 'Ketuk orangnya buat lihat dia siapa. Geser ruangannya buat melihat dari sisi lain.' : '<b>Ruangannya masih kosong.</b><br>Belum ada yang duduk di sini.'; };
+    if (RG.tampak === R.no) VIZ.ruangBaru(el, R.orang, o);
+    else {
+      if (RG.hidup) RG.hidup.hentikan();
+      el.innerHTML = VIZ.ruang(R.orang, o); RG.tampak = R.no;
+      RG.hidup = VIZ.ruangHidup(el, { orang: R.orang, saya, onPilih: (k) => { RG.pilih = k || 0; ket(); } });
+    }
+    const t = $('#rtab'); if (t && (+t.dataset.n !== R.banyak || +t.dataset.no !== R.no)) {
+      t.dataset.n = R.banyak; t.dataset.no = R.no; t.innerHTML = VIZ.ruangTab(R.banyak, R.no);
+      $$('[data-ruang]', t).forEach((b) => b.onclick = () => { RG.no = +b.dataset.ruang; RG.pilih = 0; $$('[data-ruang]', t).forEach((x) => x.setAttribute('aria-pressed', x === b)); isiRuang(); });
+    }
+    ket();
+    const rj = $('#rajin'); if (rj) rj.innerHTML = R.rajin.length ? judul('Paling rajin hari ini', 'jumlah soal') + `<ol class="form">${R.rajin.map((x, i) => `<li class="baris"><span class="ang" style="font-size:24px;width:26px;color:var(--aksi)">${i + 1}</span><b style="flex:1">${esc(x.nama)}</b><span class="ang" style="font-size:24px">${x.n}</span></li>`).join('')}</ol>` : '';
+  }
+  routes.ruang = function () {
+    kepala('', '#/', 'Beranda'); const k = kursiku();
+    tulis(`<section class="ruangan"><h1>Ruang ujian</h1>${wadahRuang()}<div class="deret-tombol">${k ? '<button type="button" class="btn" id="kk">Ke kursiku</button><button type="button" class="btn" data-go="#/akun">Ganti gaya</button>' : '<button type="button" class="btn utama" data-go="#/depan">Ambil kursimu</button>'}</div></section><section id="rajin" style="max-width:760px;width:100%"></section>`);
+    if (k) $('#kk').onclick = () => {
+      const no = Math.ceil(k / 24), f = () => { if (RG.hidup && RG.orang.some((x) => x.kursi === k)) RG.hidup.pilih(k); else toast('Namamu lagi disembunyikan, jadi kursinya tampak kosong.'); };
+      if (no === RG.tampak) f(); else { RG.no = no; RG.pilih = 0; isiRuang().then(f); }
+    };
+    bukaRuang(false);
+  };
+  // ---------- papan peringkat ----------
+  let TABP = 'poin';
+  const sisaMinggu = () => { const j = Math.floor((Date.parse(seninWIB() + 'T00:00:00+07:00') + 7 * 864e5 - Date.now()) / 36e5); return j >= 24 ? `${Math.floor(j / 24)} hari ${j % 24} jam` : j ? j + ' jam' : 'kurang dari sejam'; };
+  routes.papan = async function () {
+    kepala('', '#/', 'Beranda'); tulis('<section><h1>Papan peringkat</h1><p class="redup" style="margin-top:10px">Mengambil peringkat…</p></section>');
+    const wadah = main().firstElementChild, ada = () => main().contains(wadah), punya = !!AKUN.info && !AKUN.putus; let P;
+    const muat = async () => { if (punya) await AKUN.sinkron(); P = await AKUN.papan(); }; // kirim angka terbaru dulu supaya peringkatnya tidak tertinggal
+    const gambar = () => {
+      wadah.innerHTML = VIZ.papan({ tab: TABP, isi: P[TABP].isi, saya: P[TABP].saya, akun: punya, ikutTo: punya && AKUN.info.ikutTo, sisa: sisaMinggu() }) + (punya && !AKUN.info.tampil ? '<p class="kecil redup" style="margin-top:14px">Namamu sedang disembunyikan, jadi cuma kamu yang melihat peringkatmu. Bisa diubah di <a href="#/akun" style="color:var(--aksi);font-weight:700">halaman akun</a>.</p>' : '');
+      $$('[data-go]', wadah).forEach((b) => b.onclick = () => go(b.dataset.go));
+      $$('[data-papan]', wadah).forEach((b) => b.onclick = () => { TABP = b.dataset.papan; gambar(); const x = $(`[data-papan=${TABP}]`, wadah); if (x) x.focus({ preventScroll: true }); });
+      $$('[data-ikut]', wadah).forEach((b) => b.onclick = async () => { b.disabled = true; const v = b.dataset.ikut === '1'; try { await AKUN.atur({ ikutTo: v }); await muat(); toast(v ? 'Skor try out-mu sekarang tampil.' : 'Skor try out-mu disembunyikan.'); } catch (e) { toast(e.message); } if (ada()) { gambar(); const x = $('[data-ikut]', wadah); if (x) x.focus({ preventScroll: true }); } });
+    };
+    try { await muat(); if (ada()) gambar(); } catch (e) { if (ada()) { wadah.innerHTML = `<h1>Papan peringkat</h1><p style="margin:10px 0 16px">${esc(e.message)}</p><button type="button" class="btn">Coba lagi</button>`; $('button', wadah).onclick = render; } }
+  };
+
   const keForm = () => { const f = $('#fe'); f.scrollIntoView({ behavior: VIZ.diam() ? 'auto' : 'smooth', block: 'center' }); f.focus({ preventScroll: true }); };
   function cicip() {
     const jenis = ['deret', 'silogisme', 'figural', 'deret', 'analitis'], q = getQ(freshGen(jenis[cicip.n = ((cicip.n == null ? -1 : cicip.n) + 1) % jenis.length])), el = $('#cicip'); if (!q || !el) return;
@@ -680,11 +728,11 @@
       ${bawa ? '<label class="centang"><input type="checkbox" id="fb" checked><span>Bawa progres yang sudah ada di perangkat ini</span></label>' : ''}
       <p id="fg" role="alert" class="galat" hidden></p><button type="submit" class="btn utama lebar" id="fk"></button><p class="kecil redup" id="fc"></p></form>
       <button type="button" class="btn lebar" id="tk">Coba dulu tanpa akun</button></section>
-      <section class="pita ruang"><div class="judul"><h2>Ruang ujian</h2><span style="color:var(--di-pita2)" class="kecil">langsung, sekarang</span></div><div id="rn" class="rn"></div><p class="kecil" style="color:var(--di-pita2)">Angka di layar: soal hari ini. Strip oranye: sisa hari sebelum kursi dicabut.</p><div id="ruang" class="denah"></div><p id="rket" class="rket" aria-live="off">Membuka ruang ujian…</p></section></div>
+      <section class="ruangan">${judul('Ruang ujian', 'langsung, sekarang')}${wadahRuang(true)}<button type="button" class="btn lebar" data-go="#/ruang">Lihat seisi ruangan</button></section></div>
       <div class="depan-isi"><section>${judul('Coba satu soal', 'langsung kerjakan')}<div id="cicip"></div></section>
       <div class="tumpuk jauh"><section id="rajin"></section>
       <section>${judul('Aturannya cuma satu')}<div class="form" style="padding:18px 16px"><p><b>Lima hari gak muncul, kursi dicabut.</b> Akun dan progresnya dihapus otomatis, biar kursinya bisa dipakai orang lain.</p><div class="lima">${[1, 2, 3, 4, 5].map((n) => `<span><i style="opacity:${(1.12 - n * 0.18).toFixed(2)}"></i>Hari ${n}</span>`).join('')}</div><p class="kecil redup">Cukup buka webnya sambil masuk akun, hitungannya mulai lagi dari awal. Progres di HP kamu tetap ada, jadi kalau kena cabut tinggal daftar ulang.</p></div></section>
-      <section>${judul('Yang kelihatan orang lain')}<div class="form" style="padding:18px 16px"><p>Cuma nama, nomor kursi, jumlah soal, dan hari beruntun. Namanya samaran acak, bisa kamu ganti sendiri atau disembunyikan. Emailmu tidak pernah ditampilkan.</p></div></section></div></div>
+      <section>${judul('Yang kelihatan orang lain')}<div class="form" style="padding:18px 16px"><p>Cuma nama, gaya orangnya, nomor kursi, jumlah soal, poin mingguan, dan hari beruntun. Skor try out baru tampil kalau kamu nyalakan sendiri. Namanya samaran acak, bisa kamu ganti atau disembunyikan. Emailmu tidak pernah ditampilkan.</p></div></section></div></div>
       <footer class="kecil redup"><p>Web latihan pribadi yang dibuka untuk umum. Bukan situs resmi BKN, BPS, atau instansi mana pun.</p><p>Yang disimpan: email, kata sandi yang sudah diacak satu arah, dan progres belajar. Alamat IP dicatat dalam bentuk acak maksimal sekitar sehari untuk menahan percobaan masuk beruntun. Tidak ada email yang dikirim, jadi kata sandi yang lupa tidak bisa dipulihkan.</p></footer></div>`);
     const pasang = () => {
       const d = mode === 'daftar';
@@ -704,26 +752,25 @@
       const t = k.textContent; k.disabled = true; k.textContent = mode === 'daftar' ? 'Menyiapkan kursi…' : 'Membuka pintu…'; g.hidden = true;
       try { if (mode === 'daftar') await AKUN.daftar(em, pw, !$('#fb') || $('#fb').checked); else await AKUN.masuk(em, pw, $('#fb') && $('#fb').checked); try { sessionStorage.setItem('gsc.salam', mode); } catch (x) { /* tidak penting */ } location.hash = '#/'; location.reload(); } catch (x) { galat(x.message); k.disabled = false; k.textContent = t; if (x.kode === 409) { mode = 'masuk'; pasang(); galat(x.message); } }
     };
-    cicip(); isiRuang(); let d = 0; DENYUT = setInterval(() => { if (document.hidden) return; d++; const r = $('#ruang'); if (d % 8 === 0) isiRuang(); else if (r && r.ganti) r.ganti(); }, 3500);
+    cicip(); bukaRuang(true);
   };
 
   // ---------- akun ----------
   routes.akun = function () {
     const a = AKUN.info; if (!a || AKUN.putus) return go('#/depan');
     kepala('', '#/', 'Beranda');
-    tulis(`<section class="pita ruang" style="max-width:760px;width:100%"><p style="color:var(--di-pita2);font-weight:600">Kursi ${a.kursi}</p><h1 id="nm" style="margin:4px 0 14px">${esc(a.nama)}</h1><form id="gn" novalidate class="tumpuk" style="gap:10px"><label for="nb" class="kecil" style="color:var(--di-pita2)">Ganti nama, 3 sampai 20 karakter. Terlihat orang lain, jadi jangan pakai email.</label><input class="isian" id="nb" maxlength="20" autocomplete="off" value="${esc(a.nama)}" style="background:#fff;color:#0C2230;border-color:#fff"><p id="ng" role="alert" class="galat" hidden></p><div class="deret-tombol"><button type="submit" class="btn putih">Simpan nama</button><button type="button" class="btn" id="ac" style="background:transparent;color:#fff;border-color:var(--rel-pita)">Acak saja</button></div></form></section>
-      <section style="max-width:760px;width:100%">${judul('Ruang ujian', 'langsung, sekarang')}<div class="pita ruang"><div id="rn" class="rn"></div><p class="kecil" style="color:var(--di-pita2)">Angka di layar: soal hari ini. Strip oranye: sisa hari sebelum kursi dicabut.</p><div id="ruang" class="denah"></div><p id="rket" class="rket">Membuka ruang ujian…</p></div></section>
-      <section id="rajin" style="max-width:760px;width:100%"></section>
-      <section style="max-width:760px;width:100%">${judul('Akun')}<div class="form"><div class="baris"><span class="teks"><b>Email</b><span class="redup kecil" style="overflow-wrap:anywhere">${esc(a.email)}</span></span></div><label class="baris centang"><span class="teks"><b>Tampilkan aku di ruang ujian</b><span class="redup kecil">Yang terlihat cuma nama dan jumlah soal</span></span><input type="checkbox" id="tp"${a.tampil ? ' checked' : ''}></label><button type="button" class="baris" id="kl"><b style="flex:1">Keluar</b>${ik('kanan')}</button></div>
+    tulis(`<section class="pita" style="max-width:760px;width:100%"><p style="color:var(--di-pita2);font-weight:600">Kursi ${a.kursi}</p><h1 id="nm" style="margin:4px 0 14px">${esc(a.nama)}</h1><form id="gn" novalidate class="tumpuk" style="gap:10px"><label for="nb" class="kecil" style="color:var(--di-pita2)">Ganti nama, 3 sampai 20 karakter. Terlihat orang lain, jadi jangan pakai email.</label><input class="isian" id="nb" maxlength="20" autocomplete="off" value="${esc(a.nama)}" style="background:#fff;color:#0C2230;border-color:#fff"><p id="ng" role="alert" class="galat" hidden></p><div class="deret-tombol"><button type="submit" class="btn putih">Simpan nama</button><button type="button" class="btn" id="ac" style="background:transparent;color:#fff;border-color:var(--rel-pita)">Acak saja</button></div></form></section>
+      <section style="max-width:760px;width:100%">${judul('Gayamu di ruang ujian')}<div class="form gaya" id="gy" role="group" aria-label="Pilih gaya">${VIZ.GAYA.map((g, i) => `<button type="button" data-gaya="${i}" aria-pressed="${i === a.gaya}">${VIZ.gaya(i)}<span>${g}</span></button>`).join('')}</div><button type="button" class="btn lebar" style="margin-top:10px" data-go="#/ruang">Lihat ruang ujian</button></section>
+      <section style="max-width:760px;width:100%">${judul('Akun')}<div class="form"><div class="baris"><span class="teks"><b>Email</b><span class="redup kecil" style="overflow-wrap:anywhere">${esc(a.email)}</span></span></div><label class="baris centang"><span class="teks"><b>Tampilkan aku ke orang lain</b><span class="redup kecil">Di ruang ujian dan papan peringkat: nama, gaya, kursi, jumlah soal, poin, dan hari beruntun</span></span><input type="checkbox" id="tp"${a.tampil ? ' checked' : ''}></label><button type="button" class="baris" id="kl"><b style="flex:1">Keluar</b>${ik('kanan')}</button></div>
       <button type="button" id="hp" style="min-height:44px;margin-top:10px;color:var(--merah);font-weight:600">Hapus akun</button></section>`);
     const coba = async (f, t) => { try { await f(); if (t) toast(t); return true; } catch (e) { toast(e.message); return false; } };
-    const namai = async (o, t) => { const g = $('#ng'); g.hidden = true; try { await AKUN.atur(o); $('#nm').textContent = $('#nb').value = AKUN.info.nama; tombolAkun(); toast(t); isiRuang(); } catch (e) { g.textContent = e.message; g.hidden = false; } };
+    const namai = async (o, t) => { const g = $('#ng'); g.hidden = true; try { await AKUN.atur(o); $('#nm').textContent = $('#nb').value = AKUN.info.nama; tombolAkun(); toast(t); } catch (e) { g.textContent = e.message; g.hidden = false; } };
     $('#ac').onclick = () => namai({ acak: true }, 'Namamu diacak.');
     $('#gn').onsubmit = (e) => { e.preventDefault(); if ($('#nb').value.trim() === AKUN.info.nama) return toast('Namanya masih sama.'); namai({ nama: $('#nb').value }, 'Nama disimpan.'); };
-    $('#tp').onchange = async (e) => { const v = e.target.checked; if (await coba(() => AKUN.atur({ tampil: v }), v ? 'Kamu terlihat di ruang ujian.' : 'Namamu disembunyikan.')) isiRuang(); else e.target.checked = !v; };
+    $('#tp').onchange = async (e) => { const v = e.target.checked; if (!await coba(() => AKUN.atur({ tampil: v }), v ? 'Kamu terlihat di ruang ujian dan papan peringkat.' : 'Namamu disembunyikan.')) e.target.checked = !v; };
     $('#kl').onclick = async () => { if (await tanya('Keluar dari akun ini?', 'Progres sudah tersimpan di akun dan dihapus dari perangkat ini. Sesi yang belum selesai ikut hilang.', 'Keluar') && await coba(AKUN.keluar)) { location.hash = '#/depan'; location.reload(); } };
     $('#hp').onclick = async () => { if (await tanya('Hapus akun?', 'Akun, kursi, dan progres di server hilang sekarang juga. Progres di perangkat ini tetap ada.', 'Hapus akun') && await coba(AKUN.hapus)) { location.hash = '#/'; location.reload(); } };
-    isiRuang(); let d = 0; DENYUT = setInterval(() => { if (document.hidden) return; d++; const r = $('#ruang'); if (d % 8 === 0) isiRuang(); else if (r && r.ganti) r.ganti(); }, 3500);
+    $$('#gy button').forEach((b) => b.onclick = async () => { if (await coba(() => AKUN.atur({ gaya: +b.dataset.gaya }), 'Gayamu diganti.')) $$('#gy button').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
   };
 
   // ---------- umum ----------
@@ -743,7 +790,7 @@
 
   // ---------- akun: tombol kepala dan sinkron ----------
   function tombolAkun() { const b = $('#akun'); b.setAttribute('aria-label', AKUN.info ? 'Akun ' + AKUN.info.nama : 'Masuk atau daftar'); b.href = AKUN.info && !AKUN.putus ? '#/akun' : '#/depan'; b.classList.toggle('ada', !!AKUN.info && !AKUN.putus); }
-  const ringkas = () => ({ total: Object.values(ST.cat).reduce((a, s) => a + s.n, 0), hari: today(), hariN: ST.days[today()] || 0, runtun: streak() });
+  const ringkas = () => ({ total: Object.values(ST.cat).reduce((a, s) => a + s.n, 0), hari: today(), hariN: ST.days[today()] || 0, runtun: streak(), ...poinMinggu(), to: Math.max(0, ...ST.tos.filter((t) => t.type === 'skd' && serius(t)).map((t) => t.sc.total)) });
   const pasangAkun = () => AKUN.pasang({
     ambil: () => ST, ringkas, profil: () => { tombolAkun(); if (/^#?\/?$/.test(location.hash)) render(); },
     ganti: (d) => { const set = ST.set; ST = Object.assign(blank(), d); ST.set = Object.assign({}, d.set, set); simpanLokal(); if (!(SES && !SES.done && location.hash.startsWith('#/sesi')) && !$('#lapis').firstChild) render(); },

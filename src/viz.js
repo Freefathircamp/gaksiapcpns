@@ -3,7 +3,8 @@
   'use strict';
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const diam = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const IK = { cek: 'M4 13l5 5L20 6', silang: 'M6 6l12 12M18 6L6 18', turun: 'M12 5v14M6 13l6 6 6-6', kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7', grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', ulang: 'M4 11a8 8 0 1 1 2 6M4 19v-5h5', unduh: 'M12 4v11M7 11l5 5 5-5M4 20h16', unggah: 'M12 16V5M7 9l5-5 5 5M4 20h16', kosong: 'M5 12h14', main: 'M7 4l13 8-13 8z', jeda: 'M8 5v14M16 5v14', jam: 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9v4l3 2M9 2h6', cari: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5' };
+  const IK = {
+    podium: 'M3 20v-7h6M9 20V5h6v15M15 10h6v10M2 20h20', cek: 'M4 13l5 5L20 6', silang: 'M6 6l12 12M18 6L6 18', turun: 'M12 5v14M6 13l6 6 6-6', kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7', grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', ulang: 'M4 11a8 8 0 1 1 2 6M4 19v-5h5', unduh: 'M12 4v11M7 11l5 5 5-5M4 20h16', unggah: 'M12 16V5M7 9l5-5 5 5M4 20h16', kosong: 'M5 12h14', main: 'M7 4l13 8-13 8z', jeda: 'M8 5v14M16 5v14', jam: 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9v4l3 2M9 2h6', cari: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5' };
   const ik = (n, st) => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"${st ? ` style="${st}"` : ''}><path d="${IK[n]}"/></svg>`;
 
   // panjang goresan = skor, karena pathLength = skor maksimal

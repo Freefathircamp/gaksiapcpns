@@ -38,10 +38,11 @@
   function gabung(a, b, d) {
     if (!b) return a; if (!a) return b;
     const o = Object.assign({}, b, a), dua = (k, f) => { o[k] = Object.assign({}, b[k], a[k]); Object.keys(a[k] || {}).forEach((x) => { if (b[k] && b[k][x] != null) o[k][x] = f(a[k][x], b[k][x]); }); };
-    dua('ans', (x, y) => (x.n >= y.n ? x : y)); dua('cat', (x, y) => (x.n >= y.n ? x : y)); dua('days', Math.max);
+    dua('ans', (x, y) => (x.n >= y.n ? x : y)); dua('cat', (x, y) => (x.n >= y.n ? x : y)); dua('days', Math.max); dua('poin', (x, y) => (x.b + x.s >= y.b + y.s ? x : y));
     if (d) {
       Object.keys(a.cat || {}).forEach((k) => { const x = a.cat[k], y = (b.cat || {})[k], z = (d.cat || {})[k] || { n: 0, c: 0, t: 0, p: 0 }; if (y && x.n >= z.n) o.cat[k] = { n: y.n + x.n - z.n, c: y.c + x.c - z.c, t: y.t + x.t - z.t, p: y.p + x.p - z.p }; });
       Object.keys(a.days || {}).forEach((k) => { const y = (b.days || {})[k], z = (d.days || {})[k] || 0; if (y != null && a.days[k] >= z) o.days[k] = y + a.days[k] - z; });
+      Object.keys(a.poin || {}).forEach((k) => { const x = a.poin[k], y = (b.poin || {})[k], z = (d.poin || {})[k] || { b: 0, s: 0 }; if (y && x.b >= z.b && x.s >= z.s) o.poin[k] = { b: y.b + x.b - z.b, s: y.s + x.s - z.s }; });
     }
     const T = {}; (b.tos || []).concat(a.tos || []).forEach((t) => { T[t.ts] = t; }); o.tos = Object.values(T).sort((x, y) => x.ts - y.ts).slice(-40);
     // soal salah yang sudah beres di satu perangkat (dijawab lagi setelahnya) tidak dimunculkan lagi
@@ -55,7 +56,7 @@
     return o;
   }
 
-  const dasar = (o) => { if (o) return LS.set('gsc.dasar', JSON.stringify({ id: A.info.id, cat: o.cat, days: o.days })); try { const d = JSON.parse(LS.get('gsc.dasar')); return d && d.id === A.info.id ? d : null; } catch (e) { return null; } };
+  const dasar = (o) => { if (o) return LS.set('gsc.dasar', JSON.stringify({ id: A.info.id, cat: o.cat, days: o.days, poin: o.poin })); try { const d = JSON.parse(LS.get('gsc.dasar')); return d && d.id === A.info.id ? d : null; } catch (e) { return null; } };
   let H = null, jeda = null, jalan = null; // H = {ambil, ganti, ringkas, putus}
   const kotor = (v) => (v === undefined ? LS.get('gsc.kotor') === '1' : v ? LS.set('gsc.kotor', '1') : LS.del('gsc.kotor'));
   function habis() { if (A.putus) return; A.putus = true; if (H) H.putus(); }
@@ -116,7 +117,8 @@
   // progres akun turun jadi progres tamu di perangkat ini (digabung kalau sudah ada isinya)
   function keTamu() { const baca = (k) => { try { return JSON.parse(LS.get(k) || 'null'); } catch (e) { return null; } }, isi = baca(A.laci()), ses = LS.get(A.laciSesi()); if (isi) LS.set(TAMU, JSON.stringify(gabung(isi, baca(TAMU)))); if (ses && !LS.get('skdprep.sesi')) LS.set('skdprep.sesi', ses); }
   A.atur = async (o) => { const { akun } = await api('PATCH', 'saya', o); Object.assign(A.info, akun); simpan(); };
-  A.ruang = () => api('GET', 'ruang');
+  A.ruang = (no) => api('GET', 'ruang' + (no ? '?no=' + no : ''));
+  A.papan = () => api('GET', 'papan');
   A.gabung = gabung;
   window.AKUN = A;
 })();
