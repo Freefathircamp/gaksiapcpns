@@ -142,7 +142,7 @@
         if (q.online) { x2.fillStyle = q.kursi === o.saya ? '#FF8A3D' : '#6FC4F0'; x2.fillRect(a, b, 256, 26); x2.fillStyle = '#0B5E85'; x2.font = '800 118px "Plus Jakarta Sans",system-ui,sans-serif'; x2.fillText(q.hari, a + 128, b + 108); }
         else for (let k = 0; k < 5; k++) { x2.fillStyle = k < q.sisa ? (q.sisa <= 2 ? '#FF8A3D' : '#8FC3DC') : '#2B5269'; x2.beginPath(); x2.arc(a + 48 + k * 40, b + 90, 13, 0, 7); x2.fill(); }
       });
-      const on = D.filter((d) => d.o && d.o.online), jml = on.reduce((t, d) => t + d.o.hari, 0); x2.fillStyle = '#0B3B58'; x2.fillRect(256, 768, 768, 256); x2.fillStyle = '#6FC4F0'; x2.fillRect(256, 1004, 768, 20);
+      const on = D.filter((d) => d.o && d.o.online), jml = D.reduce((t, d) => t + (d.o ? d.o.hari : 0), 0); x2.fillStyle = '#0B3B58'; x2.fillRect(256, 768, 768, 256); x2.fillStyle = '#6FC4F0'; x2.fillRect(256, 1004, 768, 20);
       x2.textAlign = 'left'; x2.fillStyle = '#ffffff'; x2.font = '800 104px "Plus Jakarta Sans",system-ui,sans-serif'; x2.fillText(on.length + ' belajar', 300, 846); x2.fillStyle = '#BFE3F2'; x2.font = '700 66px "Plus Jakarta Sans",system-ui,sans-serif'; x2.fillText(jml + ' soal hari ini', 302, 944);
       const h = kini(), a = 0, b = 768; x2.fillStyle = G ? '#D9E8EF' : '#ffffff'; x2.fillRect(a, b, 256, 256); x2.strokeStyle = '#0C2230'; x2.lineCap = 'round';
       const jr = (s, r, w) => { x2.lineWidth = w; x2.beginPath(); x2.moveTo(a + 128, b + 128); x2.lineTo(a + 128 + sin(s * 2 * PI) * r, b + 128 - cos(s * 2 * PI) * r); x2.stroke(); }; jr(h / 12, 50, 15); jr(h % 1, 84, 10);

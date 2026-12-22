@@ -19,5 +19,10 @@ with sync_playwright() as pw:
     print('hari baru: disusun ulang',p.evaluate(M)['hari']!='2020-01-01',not any(x.get('done') for x in p.evaluate(M)['item']))
     print('gabung:',p.evaluate("""()=>{const i=(j,d)=>({j,p:j,done:d}),a={menu:{hari:'2026-01-02',item:[i('ulang',1),i('tiu',0)]}},b={menu:{hari:'2026-01-02',item:[i('ulang',0),i('tiu',1),i('skb',0)]}},c={menu:{hari:'2026-01-03',item:[i('tiu',0)]}},f=(x,y)=>{const m=AKUN.gabung(x,y,null).menu;return m.hari.slice(-2)+':'+m.item.map(z=>z.done?1:0).join('')};return [f(a,b),f(b,c),f(c,b),f(a,{}),f({},a)]}"""),"harap ['02:110', '03:0', '03:0', '02:10', '02:10']")
     for w,g in((360,True),(1280,False)): x=ctx(b,w,800,lama(),g);ke(x,'#/',f'menu-{w}')
+    # jaringan lambat: pindah layar sebelum bank selesai dimuat tidak boleh menyusun menu dari bank kosong
+    c=b.new_context(viewport=dict(width=390,height=844),service_workers='block');x=c.new_page()
+    x.route('**/bank-3.json',lambda r:(time.sleep(1.5),r.continue_()));x.goto(U,wait_until='commit');x.wait_for_timeout(500)
+    x.evaluate("localStorage.setItem('gsc.tamu','1');location.hash='#/latihan'");x.wait_for_timeout(200);x.evaluate("location.hash='#/'");x.wait_for_timeout(3500)
+    print('jaringan lambat:',x.evaluate("JSON.parse(localStorage.getItem('skdprep.v1')||'{}').menu?.item.length"),'butir, harap 3')
     b.close()
 print(er)

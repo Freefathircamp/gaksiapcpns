@@ -144,6 +144,7 @@
   const URUT = ['home', 'latihan', 'to', 'materi', 'progres'];
   let lalu = 0;
   function render() {
+    if (!BANK.length) return; // bank soal belum siap; render dipanggil lagi begitu selesai dimuat
     stopTimer();
     const [r, ...args] = location.hash.replace(/^#\/?/, '').split('/');
     const fn = routes[r || 'home'] || routes.home; if (!r && baru()) { location.replace('#/depan'); return; }
