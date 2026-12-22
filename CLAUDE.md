@@ -8,9 +8,9 @@ Pekerjaan yang sedang berjalan: baca `docs/HANDOFF.md`.
 ## Aturan kerja
 
 - **Push ke `main` = langsung tayang** (Cloudflare build otomatis). Kerja di branch, tunjukkan gambar layarnya, lalu minta izin sebelum gabung ke `main`.
-- Edit `src/`, jangan `site/*.js|css|html` (hasil build). Pengecualian: `site/bank-*.json` dan `site/extras.json` memang sumbernya di situ.
+- Edit `src/`, jangan `site/r/`, `site/sw.js`, `site/index.html` (hasil build). Pengecualian: `site/bank-*.json` dan `site/extras.json` memang sumbernya di situ.
 - Setelah mengubah `src/`: `sh tools/build.sh` (butuh `npm i -g terser`), dan commit hasil `site/` juga, karena Cloudflare hanya menjalankan `npx wrangler deploy`.
-- Tiap rilis: naikkan `C = 'skd-vN'` di `src/sw.js`. Berkas baru harus masuk `FILES` di sana, `build.sh`, dan kalau bank soal juga `Promise.all` di akhir `src/app.js`.
+- Versi rilis dihitung sendiri oleh `tools/build.sh` dari isi `src/` dan bank soal: kodenya masuk `site/r/<versi>/`, dan versi yang sedang tayang (dari `origin/main`) ikut disimpan. Commit seluruh `site/`. `git fetch origin main` dulu sebelum build terakhir. Berkas kode baru harus masuk `KODE` di `build.sh` dan `src/sw.js` serta `src/index.html`; bank soal baru masuk `FILES` di `sw.js` dan `Promise.all` di akhir `src/app.js`.
 - Repo ini **publik**. Jangan commit rahasia, token, email, atau data pengguna.
 - Jangan membuat akun atau mengetik kata sandi di situs yang tayang. Uji akun pakai wrangler lokal.
 

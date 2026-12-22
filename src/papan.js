@@ -92,6 +92,18 @@
   const kedip = (i, t) => (0.62 + 0.38 * Math.sin(t * (0.9 + (i % 4) * 0.35) + i * 1.9)).toFixed(2);
   const sorot = (t) => { const a = t * 0.8, c = Math.cos(a); return [c.toFixed(3), (0.16 * Math.min(1, Math.max(0, Math.abs(c) - 0.25) / 0.4)).toFixed(3), Math.pow(Math.max(0, Math.abs(Math.sin(a)) - 0.55) / 0.45, 2).toFixed(2)]; };
 
+  // pulau karang dan mercusuar: warnanya diredupkan malam dan sisi kanannya lebih gelap, supaya terasa jauh di belakang perahu
+  const PULAU = `<path d="M-92 300L-70 252L-52 246L-40 229L-22 224L-10 209L8 203L22 206L44 205L54 214L66 218L76 233L92 240L108 262L128 300Z" fill="#1B4A64"/>
+    <path d="M-10 209L8 203L22 206L14 224L-4 232L-22 224ZM-40 229L-22 224L-4 232L-16 250L-46 252L-52 246ZM14 224L22 206L44 205L38 222Z" fill="#2B6580"/>
+    <path d="M44 205L54 214L52 232L38 222ZM54 214L66 218L76 233L64 246L52 232ZM76 233L92 240L108 262L88 262L64 246Z" fill="#123A52"/>
+    <path d="M14 224L38 222L52 232L44 254L10 252L-4 232Z" fill="#225872"/><path d="M-10 209L8 203L22 206L44 205L54 214L45 212L30 211L12 210L-3 213Z" fill="#3E7D5E"/><path d="M-40 229L-22 224L-13 227L-27 230Z" fill="#35705A"/>
+    <g fill="#2C6350"><path d="M-14 213L-8 188L-2 212ZM-24 226L-19 205L-14 224Z"/><path d="M-8 188L-2 212L-7 212.500ZM-19 205L-14 224L-18 225Z" fill="#1F4C42"/></g>
+    <path d="M41 209V199L48 193L56 199V212Z" fill="#8FB0C1"/><path d="M38.5 200L48 191L58 201L56 202L48 195L41 201Z" fill="#7C2F39"/><path d="M50 199L56 199V212L50 211Z" fill="#6C8FA3"/><rect x="43.5" y="201" width="4" height="4.5" fill="#FFD98A"/>
+    <path d="M18 211L20 205H42L44 211Q31 215 18 211Z" fill="#7E9FB1"/><path d="M22.5 207L26 151H36L39.5 207Q31 210 22.5 207Z" fill="#C3D6E0"/>
+    <path d="M23.7 188L24.8 170Q31 172 37.2 170L38.3 188Q31 190.5 23.7 188Z" fill="#B9404A"/><path d="M32.5 151H36L39.5 207Q36.5 208.4 33.5 208.600Z" fill="#0B3B58" opacity=".28"/>
+    <path d="M28.5 208.600V201Q31 197 33.5 201V208.600Z" fill="#24465C"/><rect x="29.5" y="178" width="3" height="5" rx="1.5" fill="#FFD98A"/><rect x="29.5" y="160" width="3" height="5" rx="1.5" fill="#24465C"/>
+    <path d="M22 151H40V147.500H22ZM23 147.500V143M27 147.500V143M35 147.500V143M39 147.500V143M22.5 143H39.5" fill="#A9C2CF" stroke="#A9C2CF" stroke-width=".9"/><rect x="27" y="135" width="8" height="12.5" fill="#FFD98A"/><path d="M31 135V147.500M27 135H35" stroke="#5B7C8F" stroke-width=".8"/><path d="M25 135.500Q26 129.5 31 128Q36 129.5 37 135.500Z" fill="#B9404A"/><path d="M31 128V123.5" stroke="#A9C2CF" stroke-width="1.2" stroke-linecap="round"/>`;
+
   function ombak(T) {
     const K = [0, 1, 2].map((i) => (T[i] ? { gaya: Math.trunc(num(T[i].gaya)), aku: !!T[i].saya } : null)); let G = []; try { G = VIZ.perahu ? VIZ.perahu(K) : []; } catch (e) { G = []; }
     const kapal = (i) => {
@@ -104,10 +116,9 @@
       <g fill="#fff">${BINTANG.map(([x, y, r], i) => `<circle class="o-bintang" cx="${x}" cy="${y}" r="${r}" opacity="${kedip(i, 0)}"/>`).join('')}</g>
       <path class="o-jatuh" d="M0 0L34 -11" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="0"/>
       <g class="o-sorot" transform="translate(31 142)"><path d="M0 0L-2600 -390V300Z" fill="#FFE9B8" opacity=".15"/><path d="M0 0L2600 -390V300Z" fill="#FFE9B8" opacity=".15"/></g>
-      <path d="M-34 268Q-14 214 14 204Q32 196 50 206Q78 220 92 268Z" fill="#174F70"/>
-      <path d="M22 206L26 150H36L40 206Z" fill="#E4EFF4"/><path d="M23.3 188L24.5 171H37.5L38.7 188Z" fill="#D8353F"/><path d="M22.5 150H39.5V146H22.5ZM26 135Q31 128 36 135Z" fill="#E4EFF4"/><rect x="26" y="135" width="10" height="11" fill="#FFD98A"/><circle class="o-lampu" cx="31" cy="141" r="13" fill="#FFE9B8" opacity="0"/>
+      ${PULAU}<circle class="o-lampu" cx="31" cy="141" r="13" fill="#FFE9B8" opacity="0"/>
       ${[0, 1, 2].map((k) => `<path class="o-camar" transform="${terbang(0, k)}" d="${camar(0, k)}" fill="none" stroke="#DCEBF2" stroke-width="${[2, 1.8, 1.5][k]}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}
-      <path class="o-a1" d="${lapis('a1', 0)}" fill="#1C5F86"/><path class="o-g1 o-alir" d="${garisAir('a1', 0, 5)}" fill="none" stroke="#5FA3C4" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="34 26 12 40"/>
+      <path class="o-a1" d="${lapis('a1', 0)}" fill="#1C5F86"/><path class="o-karang" d="${garisAir('a1', 0, 0, -78, 112)}" fill="none" stroke="#BFE0EE" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="40 7 22 5 58 8" opacity=".75"/><path class="o-g1 o-alir" d="${garisAir('a1', 0, 5)}" fill="none" stroke="#5FA3C4" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="34 26 12 40"/>
       <g class="o-ikan" opacity="0"><path d="M-10 0Q-2 -6 7 -1L13 -5Q12 0 13 5L7 1Q-2 6 -10 0Z" fill="#8FC3DC"/><circle cx="-6" cy="-.8" r=".9" fill="#0B3B58"/></g>
       ${kapal(2)}${kapal(1)}${kapal(0)}
       <path class="o-a2" d="${lapis('a2', 0)}" fill="#0A6A94"/><path class="o-g2" d="${garisAir('a2', 0)}" fill="none" stroke="#F4FAFC" stroke-width="2.4"/><path class="o-buih" d="${buih(0)}" fill="#F4FAFC"/><path class="o-g3 o-alir" d="${garisAir('a2', 0, 17)}" fill="none" stroke="#4B9BC0" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="38 24 14 36"/>
@@ -119,7 +130,7 @@
   function ombakHidup(el) {
     const S = el.querySelector('.pp-ombak'); if (!S || VIZ.diam()) return;
     const q = (c) => S.querySelector('.' + c), qq = (c) => [...S.querySelectorAll('.' + c)], set = (e, n, v) => e.setAttribute(n, v);
-    const kapal = qq('pp-kapal'), pj = qq('o-panji'), bt = qq('o-bintang'), cm = qq('o-camar'), pc = qq('o-percik'), sr = [...q('o-sorot').children], a = ['a1', 'a2', 'a3'].map((n) => [n, q('o-' + n)]), g1 = q('o-g1'), g2 = q('o-g2'), g3 = q('o-g3'), bh = q('o-buih'), lp = q('o-lampu'), jt = q('o-jatuh'), ik = q('o-ikan');
+    const kapal = qq('pp-kapal'), pj = qq('o-panji'), bt = qq('o-bintang'), cm = qq('o-camar'), pc = qq('o-percik'), sr = [...q('o-sorot').children], a = ['a1', 'a2', 'a3'].map((n) => [n, q('o-' + n)]), g1 = q('o-g1'), g2 = q('o-g2'), kr = q('o-karang'), g3 = q('o-g3'), bh = q('o-buih'), lp = q('o-lampu'), jt = q('o-jatuh'), ik = q('o-ikan');
     // kayuhan dayung: beberapa pose difoto bergiliran supaya layar tidak tersendat, baru diputar setelah lengkap
     const K = JSON.parse(S.dataset.k), POSE = [-1, -0.5, 0, 0.5, 1], F = [[], []]; let siap = false;
     const foto = (n) => {
@@ -132,7 +143,7 @@
     function putar(w) {
       raf = 0; if (!S.isConnected) { io.disconnect(); return; } if (!tampak) return; raf = requestAnimationFrame(putar);
       if (lalu && w - lalu < 30) return; t += lalu ? Math.min(0.1, (w - lalu) / 1000) : 0; lalu = w; // sekitar 30 gambar per detik, hemat baterai
-      a.forEach(([n, e]) => set(e, 'd', lapis(n, t))); set(g1, 'd', garisAir('a1', t, 5)); set(g2, 'd', garisAir('a2', t)); set(g3, 'd', garisAir('a2', t, 17)); set(bh, 'd', buih(t));
+      a.forEach(([n, e]) => set(e, 'd', lapis(n, t))); set(g1, 'd', garisAir('a1', t, 5)); set(g2, 'd', garisAir('a2', t)); set(kr, 'd', garisAir('a1', t, 0, -78, 112)); set(kr, 'stroke-dashoffset', (6 * Math.sin(t * 0.9)).toFixed(1)); set(g3, 'd', garisAir('a2', t, 17)); set(bh, 'd', buih(t));
       set(g1, 'stroke-dashoffset', (-t * 14).toFixed(1)); set(g3, 'stroke-dashoffset', (-t * 20).toFixed(1));
       kapal.forEach((k) => set(k, 'transform', letak(+k.dataset.i, t))); pj.forEach((e) => set(e, 'd', panji(+e.dataset.i, t)));
       if (siap) F.forEach((L, i) => { const s = Math.round((Math.sin(t * 2.6 + i * 1.7) + 1) * 2); L.forEach((e, n) => set(e, 'visibility', n === s ? 'visible' : 'hidden')); });
