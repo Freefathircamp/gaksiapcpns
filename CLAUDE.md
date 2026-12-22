@@ -27,7 +27,7 @@ Pekerjaan yang sedang berjalan: baca `docs/HANDOFF.md`.
 pip install playwright pillow && playwright install chromium
 npm i -g terser
 sh tools/uji/jalan.sh                 # semua, sekitar 5 menit
-sh tools/uji/jalan.sh tryout skor     # sebagian: tryout generator kunci skor menu akun papan
+sh tools/uji/jalan.sh tryout skor     # sebagian: tryout generator kunci skor menu akun papan versi
 ```
 
 Hasil masuk `/tmp/gsc-uji` (gambar layar juga). Skripnya mencetak nilai, bukan pass/fail, jadi baca keluarannya. Yang benar:
@@ -36,7 +36,7 @@ Hasil masuk `/tmp/gsc-uji` (gambar layar juga). Skripnya mencetak nilai, bukan p
 - `kunci`: 500 venn dan 500 deret, `bedaVenn` 0, `nb` 0.
 - `skor`: bandingkan judul dan pita tiap skenario; daftar galat `[]`.
 - `akun`: `sandi asli tersimpan? False`, `data sama True`, jumlah a = c = 890, `email bocor? False`, 403/403/401/404, 429 setelah 10 kali gagal, akun diam 6 hari terhapus.
-- `menu`, `papan`: angka harapan tertulis di sebelah hasilnya.
+- `menu`, `papan`, `versi`: angka harapan tertulis di sebelah hasilnya.
 - Baris terakhir adalah galat konsol. 404 pada uji statis wajar (`/api` tidak ada di server statis); 401 dan 409 pada uji `akun` memang disengaja. Selain itu, dan tulisan `meluber`, berarti rusak.
 
 ## Desain "Laut"

@@ -97,22 +97,34 @@
     const isi = baca(dari); if (dari === ke || !isi || !Object.keys(isi.cat || {}).length) return false;
     LS.set(ke, JSON.stringify(gabung(baca(ke), isi))); LS.set('skdprep.arsip', JSON.stringify(isi)); LS.del(dari); kotor(true); return true;
   }
+  // "Ingat saya" dimatikan = info.sebentar. Kue sesinya hilang saat browser ditutup, lalu saat dibuka lagi datanya di perangkat ini ikut dibersihkan
+  const BUKA = 'gsc.buka', tanda = () => { try { sessionStorage.setItem(BUKA, '1'); } catch (e) { /* diblokir */ } };
+  function ingatan(akun, versi, ingat) { A.info = Object.assign({ versi }, akun); if (ingat === false) { A.info.sebentar = 1; LS.del('gsc.email'); tanda(); } else LS.set('gsc.email', akun.email); simpan(); }
+  A.email = () => LS.get('gsc.email') || '';
+  // dipanggil sebelum layar pertama digambar; true = sesi sebentar sudah berakhir dan datanya dibersihkan
+  A.siap = async () => {
+    let buka = null; try { buka = sessionStorage.getItem(BUKA); } catch (e) { /* diblokir */ }
+    if (!A.info || !A.info.sebentar || buka) return false;
+    try { if ((await api('GET', 'saya')).akun) { tanda(); return false; } } catch (e) { if (e.kode !== 401) return false; }
+    if (kotor()) return false; // ada progres yang belum sempat terkirim: jangan dibuang, minta masuk lagi
+    lupakan(); LS.del('skdprep.arsip'); return true;
+  };
   const adaTamu = () => { try { return Object.keys((JSON.parse(LS.get(TAMU) || '{}').cat) || {}).length > 0; } catch (e) { return false; } };
-  A.daftar = async (email, sandi, ikut) => {
-    const lama = A.info ? A.laci() : TAMU, { akun } = await api('POST', 'daftar', { email, kunci: await kunci(email, sandi) });
+  A.daftar = async (email, sandi, ikut, ingat) => {
+    const lama = A.info ? A.laci() : TAMU, { akun } = await api('POST', 'daftar', { email, kunci: await kunci(email, sandi), ingat: ingat !== false });
     kotor(false); const bawa = (ikut || lama !== TAMU) && pindah(lama, akun); if (lama !== TAMU) LS.del('skdprep.sesi:' + A.info.id);
-    A.info = Object.assign({ versi: 0 }, akun); simpan(); return bawa;
+    ingatan(akun, 0, ingat); return bawa;
   };
   // bawa = gabungkan juga progres tamu di perangkat ini
-  A.masuk = async (email, sandi, bawa) => {
-    const { akun } = await api('POST', 'masuk', { email, kunci: await kunci(email, sandi) }), sebelum = A.info && A.info.id === akun.id ? A.info.versi : 0;
+  A.masuk = async (email, sandi, bawa, ingat) => {
+    const { akun } = await api('POST', 'masuk', { email, kunci: await kunci(email, sandi), ingat: ingat !== false }), sebelum = A.info && A.info.id === akun.id ? A.info.versi : 0;
     if (!sebelum) kotor(false); if (bawa) pindah(TAMU, akun);
-    A.info = Object.assign({ versi: sebelum || 0 }, akun); simpan();
+    ingatan(akun, sebelum || 0, ingat);
   };
   A.adaTamu = adaTamu;
   A.keluar = async () => { const ok = A.putus || !kotor() || await antre(); if (!ok) throw new Error('Progres terakhir belum terkirim. Cek koneksi, lalu coba keluar lagi.'); await api('POST', 'keluar', {}).catch((e) => { if (e.kode === 0) throw e; }); lupakan(); LS.del('skdprep.arsip'); };
   function lupakan() { LS.del(A.laci()); LS.del(A.laciSesi()); LS.del('gsc.dasar'); A.info = null; simpan(); kotor(false); }
-  A.hapus = async () => { await api('DELETE', 'saya', {}); keTamu(); lupakan(); };
+  A.hapus = async () => { await api('DELETE', 'saya', {}); LS.del('gsc.email'); keTamu(); lupakan(); };
   A.lepas = () => { keTamu(); lupakan(); };
   // progres akun turun jadi progres tamu di perangkat ini (digabung kalau sudah ada isinya)
   function keTamu() { const baca = (k) => { try { return JSON.parse(LS.get(k) || 'null'); } catch (e) { return null; } }, isi = baca(A.laci()), ses = LS.get(A.laciSesi()); if (isi) LS.set(TAMU, JSON.stringify(gabung(isi, baca(TAMU)))); if (ses && !LS.get('skdprep.sesi')) LS.set('skdprep.sesi', ses); }

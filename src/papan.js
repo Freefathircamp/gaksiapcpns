@@ -59,6 +59,12 @@
     return `<div class="form pj">${T.length ? `<ol>${T.map((x) => brs(x, x.saya)).join('')}${aku && !T.some((x) => x.saya) ? brs(aku, true) : ''}</ol>` : ''}${ket}<button type="button" class="baris pj-buka" data-go="#/papan"><b>Lihat papan lengkap</b>${VIZ.ik('kanan')}</button></div>`;
   }
 
+  // potret bertiga dari ruang.js; tanpa WebGL cukup potret kecil berjejer
+  function fotoTiga(T) {
+    let src = ''; try { src = VIZ.bertiga ? VIZ.bertiga(T.map((x) => num(x.gaya))) : ''; } catch (e) { src = ''; }
+    return src ? `<img class="pp-foto" src="${src}" alt="" width="920" height="640">` : `<div class="pp-foto pp-jejer n${T.length}">${T.map((x) => orang(x.gaya)).join('')}</div>`;
+  }
+
   function papan(d) {
     const tab = SATUAN[d.tab] ? d.tab : 'poin', sat = SATUAN[tab], R = urutkan(d);
     const penuh = tab === 'to' ? 550 : Math.max(1, ...R.map((x) => num(x.nilai)));
@@ -66,7 +72,7 @@
     const nama = (x) => `<span class="pp-nama"><b>${esc(x.nama)}</b>${x.saya ? '<span class="pp-kamu">Kamu</span>' : ''}</span>`;
     const pos = (n) => `<span class="ang pp-pos"><span class="mn-sr">Peringkat </span>${n}</span>`;
     const nilai = (v) => `<span class="pp-nilai"><span class="ang">${angka(v)}</span><small>${sat}</small></span>`;
-    const atas = R.filter((x) => x.pos <= 3), sisa = R.slice(atas.length), adaAku = R.some((x) => x.saya);
+    const atas = R.slice(0, 3), sisa = R.slice(3), adaAku = R.some((x) => x.saya);
 
     const kepala = tab === 'poin'
       ? `<p>Mulai dari nol lagi<br>Senin 00.00 WIB</p>${d.sisa ? `<p class="pp-sisa"><small>sisa</small><b>${esc(d.sisa)}</b></p>` : ''}`
@@ -74,7 +80,7 @@
     const KOSONG = { poin: ['Belum ada yang punya poin', 'Papan minggu ini masih kosong. Satu sesi latihan sudah cukup buat mengisi tempat pertama.'], to: ['Belum ada yang ikut', 'Papan ini baru terisi kalau ada yang memilih menampilkan skornya.'], runtun: ['Belum ada yang beruntun', 'Latihan hari ini, lanjut besok, dan namamu muncul di sini.'] }[tab];
     const ajak = !d.akun ? '' : tab === 'to' ? (d.ikutTo ? '<button type="button" class="btn putih lebar" data-go="#/to">Pilih try out</button>' : '') : '<button type="button" class="btn putih lebar" data-go="#/latihan">Mulai latihan</button>';
     const pita = `<div class="pita pp-pita"><div class="pp-kepala">${kepala}</div>${R.length
-      ? `<ol class="pp-atas">${atas.map((x) => `<li class="pp-j${x.pos}${x.saya ? ' pp-saya' : ''}">${pos(x.pos)}${orang(x.gaya)}${nama(x)}${nilai(x.nilai)}${rel(x.nilai)}</li>`).join('')}</ol>`
+      ? `${fotoTiga(atas)}<ol class="pp-tiga n${atas.length}">${atas.map((x) => `<li${x.saya ? ' class="pp-saya"' : ''}>${pos(x.pos)}${nama(x)}${nilai(x.nilai)}</li>`).join('')}</ol>`
       : `<div class="pp-kosong"><div class="pp-lajur" aria-hidden="true"><span class="ang">1</span><i></i><span class="ang">2</span><i></i><span class="ang">3</span><i></i></div><h2>${KOSONG[0]}</h2><p>${KOSONG[1]}</p>${ajak}</div>`}</div>`;
 
     // posisi sendiri: baris tersemat kalau di luar 10 besar, atau ajakan kalau belum masuk papan

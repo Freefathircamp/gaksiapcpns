@@ -57,5 +57,25 @@ with sync_playwright() as pw:
     a.evaluate("location.hash='#/akun'");a.wait_for_timeout(1200);a.click('#kl');a.click('[data-v=ya]');a.wait_for_timeout(2500);print('keluar',a.evaluate('location.hash'),a.evaluate("Object.keys(localStorage).sort()"))
     # tanpa akun
     p.click('#tk');p.wait_for_timeout(900);print('tamu',p.evaluate('location.hash'),p.inner_text('h1'))
+    # ingat saya: dimatikan = keluar begitu browser ditutup, dinyalakan = tetap masuk dan email terisi
+    db('delete from coba')
+    def tutup(x):
+        # browser ditutup: kue tanpa tanggal kedaluwarsa dan sessionStorage hilang
+        st=x.context.storage_state();st['cookies']=[k for k in st['cookies'] if k['expires']>0];x.context.close()
+        y=b.new_context(viewport=dict(width=390,height=844),storage_state=st,service_workers='block').new_page();y.on('pageerror',lambda e:er.append(str(e)[:200]));y.goto(U);y.wait_for_timeout(2500);return y
+    habis=lambda x:[k['expires']>0 for k in x.context.cookies() if k['name']=='sesi']
+    s=ctx(b,390,844);s.fill('#fp','abc');print('petunjuk:',s.inner_text('#fc'),'(kurang 5)');s.uncheck('#fi');print('ket:',s.inner_text('#fik'));s.screenshot(path='i0.png',full_page=True)
+    isi(s,'sebentar@x.id','rahasia-banget');s.wait_for_timeout(3500)
+    s.evaluate("location.hash='#/latihan'");s.wait_for_timeout(900);s.click('[data-p="tiu:deret"]');s.wait_for_timeout(900);s.click('.opt >> nth=0');s.wait_for_timeout(300)
+    print('kue menetap?',habis(s),'(False) sinkron',s.evaluate('AKUN.sinkron()'),'setelah sinkron',habis(s),'(False)')
+    s.reload();s.wait_for_timeout(1500);print('muat ulang masih masuk',s.evaluate('!!AKUN.info'),'(True)')
+    s=tutup(s);print('ditutup:',s.evaluate('location.hash'),s.evaluate("Object.keys(localStorage).sort()"),'sisa jawaban',s.evaluate("Object.keys(JSON.parse(localStorage.getItem('skdprep.v1')||'{}').cat||{}).length"),'(#/depan, tanpa data akun, 0) email terisi:',repr(s.input_value('#fe')),"('')")
+    s.click('#fm [data-m=masuk]');s.wait_for_timeout(900);isi(s,'sebentar@x.id','rahasia-banget');s.wait_for_timeout(4000)
+    print('ingat: kue menetap?',habis(s),'(True)');s=tutup(s);print('ditutup, masih masuk',s.evaluate('!!AKUN.info'),'(True)',s.evaluate('location.hash'))
+    s.evaluate('AKUN.keluar()');s.evaluate("location.hash='#/depan'");s.reload();s.wait_for_timeout(1500);print('halo lagi:',s.inner_text('h1'),'| email terisi',s.input_value('#fe'),'| tab',s.inner_text('#fk'));s.screenshot(path='i1.png',full_page=True)
+    # progres yang belum terkirim tidak boleh ikut hilang
+    s.uncheck('#fi');s.fill('#fp','rahasia-banget');s.click('#fk');s.wait_for_timeout(4000);s.context.route('**/api/progres',lambda r:r.abort())
+    s.evaluate("location.hash='#/latihan'");s.wait_for_timeout(900);s.click('[data-p="tiu:deret"]');s.wait_for_timeout(900);s.click('.opt >> nth=0');s.wait_for_timeout(300)
+    s=tutup(s);print('belum terkirim lalu ditutup, data masih ada',s.evaluate("Object.keys(localStorage).some(k=>k.startsWith('skdprep.v1:'))"),'(True) minta masuk',s.evaluate('AKUN.putus'))
     b.close()
 print(er)

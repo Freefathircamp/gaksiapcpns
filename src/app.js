@@ -148,7 +148,7 @@
     stopTimer();
     const [r, ...args] = location.hash.replace(/^#\/?/, '').split('/');
     const fn = routes[r || 'home'] || routes.home; if (!r && baru()) { location.replace('#/depan'); return; }
-    const isi = () => { document.body.classList.remove('penuh'); clearInterval(DENYUT); $('#lapis').innerHTML = ''; window.scrollTo(0, 0); fn(...args.map(decodeURIComponent)); };
+    const isi = () => { document.body.classList.remove('penuh'); clearInterval(DENYUT); $('#lapis').innerHTML = ''; window.scrollTo(0, 0); fn(...args.map(decodeURIComponent)); tawarkanVersi(); };
     const kini = URUT.indexOf(r || 'home') < 0 ? 10 + args.length : URUT.indexOf(r || 'home') + args.length * 5;
     document.documentElement.classList.toggle('mundur', kini < lalu); lalu = kini;
     if (document.startViewTransition && !VIZ.diam() && !document.hidden) { const v = document.startViewTransition(isi); [v.ready, v.finished].forEach((p) => p.catch(() => {})); } else isi();
@@ -724,7 +724,7 @@
     try { await muat(); if (ada()) gambar(); } catch (e) { if (ada()) { wadah.innerHTML = `<h1>Papan peringkat</h1><p style="margin:10px 0 16px">${esc(e.message)}</p><button type="button" class="btn">Coba lagi</button>`; $('button', wadah).onclick = render; } }
   };
 
-  const keForm = () => { const f = $('#fe'); f.scrollIntoView({ behavior: VIZ.diam() ? 'auto' : 'smooth', block: 'center' }); f.focus({ preventScroll: true }); };
+  const keForm = () => { const f = $('#fe'); f.scrollIntoView({ behavior: VIZ.diam() ? 'auto' : 'smooth', block: 'center' }); (f.value ? $('#fp') : f).focus({ preventScroll: true }); };
   function cicip() {
     const jenis = ['deret', 'silogisme', 'figural', 'deret', 'analitis'], q = getQ(freshGen(jenis[cicip.n = ((cicip.n == null ? -1 : cicip.n) + 1) % jenis.length])), el = $('#cicip'); if (!q || !el) return;
     const gbr = (a) => { el.innerHTML = `<div class="tumpuk" data-tp="${esc(q.tp)}" style="gap:16px"><p class="redup" style="font-weight:600">TIU, ${esc(q.tp)}</p><div class="tanya">${q.q}</div>${opsiHtml(q, a, a != null, a != null)}${a == null ? '' : `<h2 style="color:var(--${a === q.k ? 'hijau' : 'merah'})">${a === q.k ? 'Benar. Kelihatannya kamu agak siap.' : 'Belum tepat, jawabannya ' + L[q.k] + '. Makanya latihan di sini.'}</h2><div class="bahas"><div class="etext">${q.e}</div></div>`}<button type="button" class="btn${a == null ? '' : ' utama'}" id="cl">${a == null ? 'Ganti soal' : 'Soal lain'}</button></div>`; VIZ.hidupkan(el); $$('.opt', el).forEach((b) => b.onclick = () => gbr(+b.dataset.k)); $('#cl').onclick = cicip; };
@@ -733,12 +733,13 @@
   routes.depan = function () {
     if (AKUN.info && !AKUN.putus) return go('#/akun');
     document.body.classList.add('penuh');
-    let mode = AKUN.putus ? 'masuk' : 'daftar'; const bawa = AKUN.adaTamu();
+    const kenal = AKUN.email(); let mode = AKUN.putus || kenal ? 'masuk' : 'daftar'; const bawa = AKUN.adaTamu();
     tulis(`<div class="depan"><header class="atas">${MEREK}<div style="display:flex;align-items:center;gap:4px"><button type="button" class="btn" id="km" style="min-height:44px;padding:6px 16px">Masuk</button></div></header>
-      <div class="depan-atas"><section class="tumpuk" style="gap:16px"><h1 class="raksasa">Gak siap CPNS? Sama. Belajar bareng di sini.</h1><p style="font-size:18px;max-width:46ch" class="redup">Latihan SKD buat semua formasi dan SKB Pranata Komputer. Gratis semuanya, pembahasannya bisa diputar langkah demi langkah.</p>
+      <div class="depan-atas"><section class="tumpuk" style="gap:16px"><h1 class="raksasa">${kenal ? 'Halo lagi. Lanjut belajar?' : 'Gak siap CPNS? Sama. Belajar bareng di sini.'}</h1><p style="font-size:18px;max-width:46ch" class="redup">${kenal ? 'Emailmu sudah terisi, tinggal kata sandinya.' : 'Latihan SKD buat semua formasi dan SKB Pranata Komputer. Gratis semuanya, pembahasannya bisa diputar langkah demi langkah.'}</p>
       <form class="form" id="form" novalidate><div class="tab" id="fm" style="margin:0;padding:0;overflow:visible"></div>
-      <label>Email<input class="isian" id="fe" type="email" autocomplete="email" inputmode="email" required></label>
-      <label>Kata sandi<span style="position:relative;display:block"><input class="isian" id="fp" type="password" minlength="8" required style="padding-right:84px"><button type="button" id="fl" aria-pressed="false" style="position:absolute;right:4px;top:4px;min-height:44px;padding:0 12px;font-weight:700;color:var(--aksi)">Lihat</button></span></label>
+      <label>Email<input class="isian" id="fe" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required value="${esc(kenal)}"></label>
+      <label>Kata sandi<span style="position:relative;display:block"><input class="isian" id="fp" name="password" type="password" minlength="8" required style="padding-right:84px"><button type="button" id="fl" aria-pressed="false" style="position:absolute;right:4px;top:4px;min-height:44px;padding:0 12px;font-weight:700;color:var(--aksi)">Lihat</button></span></label><p id="fcaps" class="kecil" role="status" style="margin-top:-6px;font-weight:600" hidden>Caps Lock sedang nyala.</p>
+      <div><label class="centang"><input type="checkbox" id="fi" checked aria-describedby="fik"><span>Ingat saya di perangkat ini</span></label><p class="kecil redup" id="fik" style="padding-left:36px"></p></div>
       ${bawa ? '<label class="centang"><input type="checkbox" id="fb" checked><span>Bawa progres yang sudah ada di perangkat ini</span></label>' : ''}
       <p id="fg" role="alert" class="galat" hidden></p><button type="submit" class="btn utama lebar" id="fk"></button><p class="kecil redup" id="fc"></p></form>
       <button type="button" class="btn lebar" id="tk">Coba dulu tanpa akun</button></section>
@@ -747,14 +748,18 @@
       <div class="tumpuk jauh"><section>${judul('Aturannya cuma satu')}<div class="form" style="padding:18px 16px"><p><b>Lima hari gak muncul, kursi dicabut.</b> Akun dan progresnya dihapus otomatis, biar kursinya bisa dipakai orang lain.</p><div class="lima">${[1, 2, 3, 4, 5].map((n) => `<span><i style="opacity:${(1.12 - n * 0.18).toFixed(2)}"></i>Hari ${n}</span>`).join('')}</div><p class="kecil redup">Cukup buka webnya sambil masuk akun, hitungannya mulai lagi dari awal. Progres di HP kamu tetap ada, jadi kalau kena cabut tinggal daftar ulang.</p></div></section>
       <section>${judul('Yang kelihatan orang lain')}<div class="form" style="padding:18px 16px"><p>Cuma nama, gaya orangnya, nomor kursi, jumlah soal, poin mingguan, dan hari beruntun. Skor try out baru tampil kalau kamu nyalakan sendiri. Namanya samaran acak, bisa kamu ganti atau disembunyikan. Emailmu tidak pernah ditampilkan.</p></div></section></div></div>
       <footer class="kecil redup"><p>Web latihan pribadi yang dibuka untuk umum. Bukan situs resmi BKN, BPS, atau instansi mana pun.</p><p>Yang disimpan: email, kata sandi yang sudah diacak satu arah, dan progres belajar. Alamat IP dicatat dalam bentuk acak maksimal sekitar sehari untuk menahan percobaan masuk beruntun. Tidak ada email yang dikirim, jadi kata sandi yang lupa tidak bisa dipulihkan.</p></footer></div>`);
+    const petunjuk = () => { const n = $('#fp').value.length; return n && n < 8 ? `Kata sandinya kurang ${8 - n} karakter lagi.` : n ? 'Panjangnya sudah cukup. Tidak ada verifikasi email, jadi ingat baik-baik.' : 'Kata sandi minimal 8 karakter. Tidak ada verifikasi email, jadi ingat baik-baik.'; };
     const pasang = () => {
       const d = mode === 'daftar';
       $('#fm').innerHTML = [['daftar', 'Ambil kursi'], ['masuk', 'Masuk']].map(([m, l]) => `<button type="button" data-m="${m}" aria-pressed="${m === mode}">${l}</button>`).join('');
       $('#fk').textContent = d ? 'Ambil kursi gratis' : 'Masuk'; $('#fp').autocomplete = d ? 'new-password' : 'current-password';
-      $('#fc').textContent = d ? 'Kata sandi minimal 8 karakter. Tidak ada verifikasi email, jadi ingat baik-baik.' : 'Lupa kata sandi? Tidak bisa dipulihkan. Daftar pakai email lain, atau tunggu 5 hari sampai akunnya terhapus.';
+      $('#fc').textContent = d ? petunjuk() : 'Lupa kata sandi? Tidak bisa dipulihkan. Daftar pakai email lain, atau tunggu 5 hari sampai akunnya terhapus.';
       $('#fg').hidden = true; $$('#fm button').forEach((b) => b.onclick = () => { mode = b.dataset.m; pasang(); });
     };
     pasang();
+    const ketIngat = () => { $('#fik').textContent = $('#fi').checked ? 'Tidak perlu masuk lagi tiap buka webnya.' : 'Kamu keluar sendiri begitu browsernya ditutup. Cocok buat komputer bersama.'; }; ketIngat(); $('#fi').onchange = ketIngat;
+    $('#fp').oninput = () => { if (mode === 'daftar') $('#fc').textContent = petunjuk(); };
+    $('#fp').onkeydown = $('#fp').onkeyup = (e) => { if (e.getModifierState) $('#fcaps').hidden = !e.getModifierState('CapsLock'); }; $('#fp').onblur = () => { $('#fcaps').hidden = true; };
     $('#km').onclick = () => { mode = 'masuk'; pasang(); keForm(); };
     $('#fl').onclick = () => { const p = $('#fp'), on = p.type === 'password'; p.type = on ? 'text' : 'password'; $('#fl').textContent = on ? 'Tutup' : 'Lihat'; $('#fl').setAttribute('aria-pressed', on); };
     $('#tk').onclick = () => { try { localStorage.setItem(TAMU_OK, '1'); } catch (e) { /* tetap lanjut */ } if (AKUN.putus) { AKUN.lepas(); location.hash = '#/'; location.reload(); return; } go('#/'); };
@@ -763,7 +768,7 @@
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return galat('Cek lagi emailnya, contoh: nama@gmail.com.', $('#fe'));
       if (pw.length < 8) return galat('Kata sandi minimal 8 karakter.', $('#fp'));
       const t = k.textContent; k.disabled = true; k.textContent = mode === 'daftar' ? 'Menyiapkan kursi…' : 'Membuka pintu…'; g.hidden = true;
-      try { if (mode === 'daftar') await AKUN.daftar(em, pw, !$('#fb') || $('#fb').checked); else await AKUN.masuk(em, pw, $('#fb') && $('#fb').checked); try { sessionStorage.setItem('gsc.salam', mode); } catch (x) { /* tidak penting */ } location.hash = '#/'; location.reload(); } catch (x) { galat(x.message); k.disabled = false; k.textContent = t; if (x.kode === 409) { mode = 'masuk'; pasang(); galat(x.message); } }
+      try { if (mode === 'daftar') await AKUN.daftar(em, pw, !$('#fb') || $('#fb').checked, $('#fi').checked); else await AKUN.masuk(em, pw, $('#fb') && $('#fb').checked, $('#fi').checked); try { sessionStorage.setItem('gsc.salam', mode); } catch (x) { /* tidak penting */ } location.hash = '#/'; location.reload(); } catch (x) { galat(x.message); k.disabled = false; k.textContent = t; if (x.kode === 409) { mode = 'masuk'; pasang(); galat(x.message); } }
     };
     cicip(); bukaRuang(true);
   };
@@ -811,10 +816,19 @@
   });
 
   // ---------- muat data ----------
-  Promise.all(['bank-1.json', 'bank-2.json', 'bank-3.json', 'bank-4.json', 'bank-5.json', 'extras.json'].map((f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); }))).then((parts) => {
+  Promise.all(['bank-1.json', 'bank-2.json', 'bank-3.json', 'bank-4.json', 'bank-5.json', 'extras.json'].map((f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); }))).then(async (parts) => {
+    if (await AKUN.siap()) { location.hash = '#/depan'; location.reload(); return; }
     BANK = [].concat(...parts); BANK.forEach((q) => (BY[q.id] = q));
     tombolAkun(); render(); pasangAkun();
     try { const m = sessionStorage.getItem('gsc.salam'); sessionStorage.removeItem('gsc.salam'); if (m && AKUN.info) toast(m === 'daftar' ? `Kursi ${AKUN.info.kursi} punyamu. Halo, ${AKUN.info.nama}! Nama bisa diganti di menu akun.` : `Halo lagi, ${AKUN.info.nama}.`); } catch (e) { /* tidak penting */ }
   }).catch(() => { document.body.classList.remove('penuh'); main().innerHTML = '<p>Gagal memuat bank soal. Periksa koneksi lalu muat ulang halaman.</p>'; });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // versi baru sudah tersimpan di belakang layar: tawarkan muat ulang, tapi jangan di tengah mengerjakan soal
+  let VERSI = false;
+  function tawarkanVersi() { $('#versi').hidden = !VERSI || (location.hash.startsWith('#/sesi') && !!SES && !SES.done); }
+  $('#versi button').onclick = () => location.reload();
+  if ('serviceWorker' in navigator) {
+    const S = navigator.serviceWorker, lama = !!S.controller;
+    S.addEventListener('controllerchange', () => { if (lama) { VERSI = true; tawarkanVersi(); } });
+    S.register('sw.js').then((r) => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+  }
 })();

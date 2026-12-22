@@ -223,6 +223,9 @@ body.penuh #atas,body.penuh #nav{display:none}
 #toast{position:fixed;left:50%;bottom:96px;z-index:30;transform:translate(-50%,16px);max-width:90vw;padding:12px 18px;border-radius:14px;background:var(--tinta);color:var(--kertas);font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:.25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
+#versi{position:fixed;left:50%;bottom:calc(var(--navh,72px) + 12px);z-index:12;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px;border-radius:18px;background:var(--tinta);color:var(--kertas);font-weight:600;white-space:nowrap}#versi[hidden]{display:none}#versi .btn{min-height:44px;padding:6px 16px}
+body.penuh #versi{bottom:16px}
+
 /* isi soal dan pembahasan (termasuk hasil generator) */
 .gs .tanya{font-size:18px;line-height:1.5;overflow-wrap:anywhere}.gs .tanya p+p{margin-top:.6em}
 .gs .cons{counter-reset:c;background:var(--panel);border-radius:16px;margin:12px 0!important;overflow:hidden}

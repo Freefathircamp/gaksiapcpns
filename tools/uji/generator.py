@@ -2,7 +2,7 @@
 from uji import *
 def sesi(p,ids,mode='belajar',kind='latihan',a=None):
     p.evaluate("""([ids,mode,kind])=>{const n=Date.now();localStorage.setItem('skdprep.sesi',JSON.stringify({kind,type:null,title:'Uji',ids,i:0,a:{},rg:{},t:{},mode,start:n,dur:0,rec:{},done:false}))}""",[ids,mode,kind])
-    p.evaluate("location.hash='#/sesi'");p.reload();p.wait_for_timeout(1000)
+    p.evaluate("history.replaceState(null,'','#/sesi')");p.reload();p.wait_for_timeout(1000)
 with sync_playwright() as pw:
     b=pw.chromium.launch();p=ctx(b,390,844,lama())
     # semua generator: banyak seed, cek pembahasan hidup tanpa galat dan jawaban deret cocok

@@ -33,7 +33,8 @@ async function hashSandi(kunci, garam) {
 function sama(a, b) { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; }
 
 const balas = (isi, kode = 200, kue) => new Response(JSON.stringify(isi), { status: kode, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(kue ? { 'set-cookie': kue } : {}) } });
-const kue = (t) => `sesi=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${t ? MAKS_DIAM / 1000 : 0}`;
+// sebentar = "Ingat saya" dimatikan: kuenya tanpa Max-Age, jadi hilang begitu browser ditutup. Tandanya huruf s di ujung nilai kue
+const kue = (t, sebentar) => `sesi=${t}${t && sebentar ? 's' : ''}; Path=/; HttpOnly; Secure; SameSite=Lax${t && sebentar ? '' : `; Max-Age=${t ? MAKS_DIAM / 1000 : 0}`}`;
 const profil = (a) => ({ id: a.id, email: a.email, nama: a.nama, kursi: a.kursi, tampil: !!a.tampil, gaya: gayaOrang(a), ikutTo: !!a.ikut_to });
 
 async function badan(req) {
@@ -47,7 +48,7 @@ function kredensial(d) {
   const email = String(d.email || '').trim().toLowerCase(), kunci = String(d.kunci || '');
   if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Galat(400, 'Cek lagi emailnya.');
   if (!/^[0-9a-f]{64}$/.test(kunci)) throw new Galat(400, 'Kata sandi tidak terbaca. Muat ulang halaman lalu coba lagi.');
-  return { email, kunci };
+  return { email, kunci, sebentar: d.ingat === false };
 }
 // batas percobaan per kunci; alamat IP hanya disimpan dalam bentuk hash dan dibuang setelah sehari
 async function batasi(env, kunci, maks, jendela) {
@@ -72,12 +73,12 @@ async function bukaSesi(env, id) { const t = acak(32); await env.DB.prepare('INS
 
 // akun dari kue sesi; sekaligus mencatat kapan terakhir aktif (paling sering semenit sekali)
 async function siapa(req, env) {
-  const t = ((req.headers.get('cookie') || '').match(/(?:^|;\s*)sesi=([0-9a-f]{64})/) || [])[1]; if (!t) return null;
+  const [, t, s] = (req.headers.get('cookie') || '').match(/(?:^|;\s*)sesi=([0-9a-f]{64})(s?)(?:;|$)/) || []; if (!t) return null;
   const a = await env.DB.prepare('SELECT a.* FROM sesi s JOIN akun a ON a.id = s.akun WHERE s.token = ?').bind(await sha(t)).first(); if (!a) return null;
   const kini = Date.now();
   if (kini - a.terakhir > MAKS_DIAM) { await hapusAkun(env, a.id); return null; }
   if (kini - a.terakhir > 60e3) { await env.DB.prepare('UPDATE akun SET terakhir = ? WHERE id = ?').bind(kini, a.id).run(); a.terakhir = kini; }
-  a.token = t; return a;
+  a.token = t; a.sebentar = !!s; return a;
 }
 async function wajib(req, env) { const a = await siapa(req, env); if (!a) throw new Galat(401, 'Sesi habis. Masuk lagi, ya.'); return a; }
 
@@ -127,9 +128,9 @@ const angka = (x, maks) => Math.max(0, Math.min(maks, Math.floor(+x) || 0));
 const RUTE = {
   'GET ruang': async (req, env) => balas(await ruang(env, angka(new URL(req.url).searchParams.get('no'), 1e4))),
   'GET papan': async (req, env) => balas(await papan(env, await siapa(req, env))),
-  'GET saya': async (req, env) => { const a = await siapa(req, env); return balas({ akun: a && profil(a) }, 200, a ? kue(a.token) : undefined); },
+  'GET saya': async (req, env) => { const a = await siapa(req, env); return balas({ akun: a && profil(a) }, 200, a ? kue(a.token, a.sebentar) : undefined); },
   'POST daftar': async (req, env) => {
-    const { email, kunci } = kredensial(await badan(req));
+    const { email, kunci, sebentar } = kredensial(await badan(req));
     await batasi(env, 'daftar|' + (await ip(req)), 30, HARI); // longgar karena operator seluler sering berbagi satu IP
     const ada = await env.DB.prepare('SELECT id, terakhir FROM akun WHERE email = ?').bind(email).first();
     if (ada) { if (Date.now() - ada.terakhir > MAKS_DIAM) await hapusAkun(env, ada.id); else throw new Galat(409, 'Email ini sudah punya kursi. Masuk saja.'); }
@@ -144,19 +145,19 @@ const RUTE = {
       }
     }
     lupaRuang();
-    return balas({ akun: profil(await env.DB.prepare('SELECT * FROM akun WHERE id = ?').bind(id).first()) }, 201, kue(await bukaSesi(env, id)));
+    return balas({ akun: profil(await env.DB.prepare('SELECT * FROM akun WHERE id = ?').bind(id).first()) }, 201, kue(await bukaSesi(env, id), sebentar));
   },
   'POST masuk': async (req, env) => {
-    const { email, kunci } = kredensial(await badan(req));
+    const { email, kunci, sebentar } = kredensial(await badan(req));
     await batasi(env, 'masuk|' + (await ip(req)), 20, 15 * 60e3); await batasi(env, 'masuk|' + (await sha(email)), 10, 15 * 60e3);
     const a = await env.DB.prepare('SELECT * FROM akun WHERE email = ? AND terakhir > ?').bind(email, Date.now() - MAKS_DIAM).first();
     const h = await hashSandi(kunci, a ? a.garam : 'kosong');
     if (!a || !sama(h, a.sandi)) throw new Galat(401, 'Email atau kata sandi salah. Kalau 5 hari tidak aktif, akunnya sudah dihapus dan kamu bisa daftar lagi.');
     await env.DB.prepare('UPDATE akun SET terakhir = ? WHERE id = ?').bind(Date.now(), a.id).run(); lupaRuang();
-    return balas({ akun: profil(a) }, 200, kue(await bukaSesi(env, a.id)));
+    return balas({ akun: profil(a) }, 200, kue(await bukaSesi(env, a.id), sebentar));
   },
   'POST keluar': async (req, env) => { const a = await siapa(req, env); if (a) await env.DB.prepare('DELETE FROM sesi WHERE token = ?').bind(await sha(a.token)).run(); return balas({ ok: true }, 200, kue('')); },
-  'POST hadir': async (req, env) => { const a = await wajib(req, env); return balas({ ok: true }, 200, kue(a.token)); },
+  'POST hadir': async (req, env) => { const a = await wajib(req, env); return balas({ ok: true }, 200, kue(a.token, a.sebentar)); },
   'PATCH saya': async (req, env) => {
     const a = await wajib(req, env), d = await badan(req);
     if (d.acak) await env.DB.prepare('UPDATE akun SET nama = ? WHERE id = ?').bind(namaBaru(), a.id).run();
@@ -180,7 +181,7 @@ const RUTE = {
     if (!r.meta.changes) { const p = await env.DB.prepare('SELECT versi, data FROM progres WHERE akun = ?').bind(a.id).first(); throw new Galat(409, 'Ada progres lebih baru dari perangkat lain.', p || { versi: 0, data: null }); }
     const s = d.ringkas || {}, hari = /^\d{4}-\d\d-\d\d$/.test(s.hari) ? s.hari : '', minggu = s.minggu === seninWIB(Date.now()) ? s.minggu : '';
     await env.DB.prepare('UPDATE akun SET total = ?, hari = ?, hari_n = ?, runtun = ?, minggu = ?, poin = ?, to_skor = ? WHERE id = ?').bind(angka(s.total, 1e6), hari, angka(s.hariN, 2000), angka(s.runtun, 5000), minggu, minggu ? angka(s.poin, 40000) : 0, angka(s.to, 550), a.id).run();
-    return balas({ versi: dasar + 1 }, 200, kue(a.token));
+    return balas({ versi: dasar + 1 }, 200, kue(a.token, a.sebentar));
   },
 };
 
