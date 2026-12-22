@@ -27,6 +27,10 @@ with sync_playwright() as pw:
     time.sleep(10);p.reload();p.wait_for_timeout(2500);print('baris sendiri:',p.locator('.pp-saya').all_inner_texts());p.screenshot(path='papan-poin.png',full_page=True)
     p.click('[data-papan=to]');p.wait_for_timeout(500);print('try out sebelum ikut: baris sendiri',p.locator('.pp-saya').count(),'harap 0');p.click('[data-ikut="1"]');p.wait_for_timeout(1800);print('sesudah ikut:',p.locator('.pp-saya').all_inner_texts());p.screenshot(path='papan-to.png',full_page=True)
     p.click('[data-papan=runtun]');p.wait_for_timeout(500);p.screenshot(path='papan-runtun.png',full_page=True)
+    # kartu di Beranda: tiga teratas, posisi sendiri di dalam atau di luar tiga besar, belum punya poin, papan kosong
+    ke(p,'#/','beranda-390');p.wait_for_timeout(1200);print('kartu:',p.inner_text('#juara').replace('\n',' '),'| harap Kamu 190 nomor 1');print('menu bawah:',p.locator('#nav a:visible').count(),'harap 5')
+    print('kartu lain:',p.evaluate("()=>{const o=(n)=>({nama:'<b>x',nilai:n,gaya:0,saya:false}),f=(d)=>{const e=document.createElement('div');e.innerHTML=VIZ.juara(d);return [e.querySelectorAll('li').length,(e.querySelector('.pj-aku')||{}).textContent,(e.querySelector('.pj-ket')||{}).textContent]};return [f({isi:[o(9),o(9),o(7),o(6)],saya:{pos:17,nilai:2},akun:true}),f({isi:[o(9)],saya:null,akun:true}),f({isi:[],saya:null,akun:false})]}"),"harap 4 baris dengan Peringkat 17, 1 baris dengan 'belum punya poin', 0 baris dengan 'Masih kosong'")
+    p.click('.pj-buka');p.wait_for_timeout(900);print('buka papan:',p.evaluate('location.hash'))
     # angka ngawur dibatasi server
     p.evaluate("()=>fetch('/api/progres',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({versi:JSON.parse(localStorage.getItem('gsc.akun')).versi,data:'js:{}',ringkas:{minggu:'2020-01-06',poin:1e12,to:99999,runtun:-5}})}).then(r=>r.status)");print('dibatasi:',db("select minggu,poin,to_skor,runtun from akun where email='baru@contoh.id'"),"harap [('', 0, 550, 0)]")
     # gaya
@@ -34,6 +38,10 @@ with sync_playwright() as pw:
     ke(q,'#/ruang','ruang-390');q.click('#kk');q.wait_for_timeout(1200);print('kursiku:',q.inner_text('#rket').replace('\n',' | '));q.screenshot(path='ruang-kursiku.png',full_page=True)
     q.click('[data-ruang="1"]');q.wait_for_timeout(1200);print('pindah ruang:',q.locator('#rtab [aria-pressed=true]').inner_text(),q.locator('.r3-nm').count(),'nama di kursi, 3D:',q.locator('#ruang canvas').count(),'harap 1')
     ke(q,'#/','ruang-beranda');q.locator('#ruang').scroll_into_view_if_needed();q.wait_for_timeout(600);q.screenshot(path='ruang-ringkas.png')
+    # laptop: rel samping tetap diam saat digulir, menu tambahan tampil
+    p.set_viewport_size(dict(width=1366,height=800))
+    for h,n in(('#/akun','akun'),('#/ruang','ruang-akun'),('#/','beranda')): ke(p,h);p.wait_for_timeout(1300);p.screenshot(path=f'{n}-1366.png',full_page=True)
+    p.mouse.wheel(0,600);p.wait_for_timeout(400);print('laptop:',p.locator('#nav a:visible').count(),'harap 7, posisi menu setelah gulir',p.evaluate("[Math.round(document.querySelector('#nav').getBoundingClientRect().top),scrollY>300]"),'harap [80, True]')
     for w,g in((360,True),(1280,False)):
         x=ctx(b,w,800,None,g);x.evaluate("localStorage.setItem('gsc.tamu','1')")
         for h,n in(('#/depan','depan'),('#/ruang','ruang'),('#/papan','papan')): ke(x,h,f'{n}-{w}')

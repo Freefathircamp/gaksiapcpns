@@ -48,10 +48,19 @@
     runtun: ['Cara hitung beruntun', '<p>Berapa hari berturut-turut kamu mengerjakan soal. Bolong sehari, hitungannya mulai lagi dari awal.</p>'],
   };
 
+  // nilai sama = peringkat sama (1, 2, 2, 4)
+  const urutkan = (d) => { const isi = (d.isi || []).slice(0, 10); let ps = 0; return isi.map((x, i) => { if (!i || num(x.nilai) !== num(isi[i - 1].nilai)) ps = i + 1; return Object.assign({}, x, { pos: ps }); }); };
+
+  // kartu kecil di Beranda: tiga teratas, lalu posisi sendiri atau cara ikut
+  function juara(d) {
+    const R = urutkan(d), T = R.slice(0, 3), aku = R.find((x) => x.saya) || d.saya;
+    const brs = (x, s) => `<li${s ? ' class="pj-aku"' : ''}><span class="ang pj-pos"><span class="mn-sr">Peringkat </span>${num(x.pos)}</span>${x.gaya == null ? '<span></span>' : orang(x.gaya)}<b>${s ? 'Kamu' : esc(x.nama)}</b><span class="ang pj-n">${angka(x.nilai)}<span class="mn-sr"> poin</span></span></li>`;
+    const ket = aku ? '' : `<p class="pj-ket">${!R.length ? 'Masih kosong minggu ini. Satu sesi latihan sudah cukup buat jadi nomor satu.' : d.akun ? 'Kamu belum punya poin minggu ini.' : 'Ambil kursi gratis kalau mau namamu ikut.'}</p>`;
+    return `<div class="form pj">${T.length ? `<ol>${T.map((x) => brs(x, x.saya)).join('')}${aku && !T.some((x) => x.saya) ? brs(aku, true) : ''}</ol>` : ''}${ket}<button type="button" class="baris pj-buka" data-go="#/papan"><b>Lihat papan lengkap</b>${VIZ.ik('kanan')}</button></div>`;
+  }
+
   function papan(d) {
-    const tab = SATUAN[d.tab] ? d.tab : 'poin', sat = SATUAN[tab], isi = (d.isi || []).slice(0, 10);
-    // nilai sama = peringkat sama (1, 2, 2, 4)
-    let ps = 0; const R = isi.map((x, i) => { if (!i || num(x.nilai) !== num(isi[i - 1].nilai)) ps = i + 1; return Object.assign({}, x, { pos: ps }); });
+    const tab = SATUAN[d.tab] ? d.tab : 'poin', sat = SATUAN[tab], R = urutkan(d);
     const penuh = tab === 'to' ? 550 : Math.max(1, ...R.map((x) => num(x.nilai)));
     const rel = (v) => `<span class="pp-rel" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, (num(v) / penuh) * 100)).toFixed(1)}%"></i></span>`;
     const nama = (x) => `<span class="pp-nama"><b>${esc(x.nama)}</b>${x.saya ? '<span class="pp-kamu">Kamu</span>' : ''}</span>`;
@@ -87,5 +96,5 @@
       <div class="pp-sisi">${tamu}<div class="pp-hitung"><h3>${HITUNG[tab][0]}</h3>${HITUNG[tab][1]}</div><p class="pp-iseng redup kecil">Papan ini buat seru-seruan saja. Angkanya dikirim dari browser masing-masing, jadi bukan penilaian resmi.</p></div></div></section>`;
   }
 
-  Object.assign(VIZ, { menu, papan, siluet });
+  Object.assign(VIZ, { menu, papan, juara, siluet });
 })();
