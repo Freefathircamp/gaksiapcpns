@@ -186,17 +186,30 @@
   const tanya = (j, t, ya, tidak) => lembar(`<h2>${esc(j)}</h2><p class="redup">${esc(t)}</p><div class="tumpuk" style="gap:8px"><button type="button" class="btn utama" data-v="ya">${esc(ya)}</button><button type="button" class="btn" data-v="">${esc(tidak || 'Batal')}</button></div>`);
 
   // ---------- beranda ----------
+  // Skor hanya dari kondisi ujian: TO SKD lengkap, atau mini TO yang jumlah soalnya sama dengan subtes aslinya.
+  // Latihan tidak dipakai karena topiknya dipilih sendiri dan tanpa tekanan waktu.
+  const MINI = { twk: 'TWK', tiu: 'TIU', tkp: 'TKP' };
+  const serius = (t) => !t.items || t.items.filter((x) => x[1] >= 0).length >= t.items.length / 2; // yang ditinggal separuh jalan tidak dihitung
+  const skorSub = (k) => ST.tos.filter((t) => (t.type === 'skd' || MINI[t.type] === k) && serius(t)).map((t) => ({ v: t.sc[k], ts: t.ts, t }));
   function projection() {
-    const last = ST.tos.filter((t) => t.type === 'skd').slice(-1)[0];
-    if (last) return { to: last, TWK: last.sc.TWK, TIU: last.sc.TIU, TKP: last.sc.TKP };
-    const acc = (keys) => { let n = 0, c = 0; keys.forEach((k) => { const s = ST.cat[k]; if (s) { n += s.n; c += s.c; } }); return n >= 5 ? c / n : null; };
-    const twk = acc(['TWK']), tiu = acc(Object.keys(ST.cat).filter((k) => k.startsWith('TIU:'))), tk = ST.cat.TKP;
-    return { TWK: twk == null ? null : Math.round(twk * 150), TIU: tiu == null ? null : Math.round(tiu * 175), TKP: tk && tk.n >= 5 ? Math.round((tk.p / tk.n) * 45) : null };
+    const o = { dari: {} };
+    ['TWK', 'TIU', 'TKP'].forEach((k) => { const x = skorSub(k).pop(); o[k] = x ? x.v : null; if (x) o.dari[k] = x.t; });
+    const d = Object.values(o.dari); o.to = d.sort((a, b) => b.ts - a.ts)[0] || null; o.satu = d.length === 3 && d.every((t) => t === o.to);
+    o.skd = ST.tos.filter((t) => t.type === 'skd' && serius(t)).slice(-3);
+    return o;
   }
   // satu ajakan kecil untuk yang belum punya akun atau akunnya sudah dihapus
   function ajakan() {
     const [j, t] = AKUN.putus ? ['Kursimu sudah dicabut atau sesinya habis', 'Progres di HP ini masih aman. Masuk lagi, atau daftar ulang dan progresnya ikut.'] : !AKUN.info && !ST.set.nanti && Object.keys(ST.cat).length ? ['Progresmu cuma ada di perangkat ini', 'Ambil kursi gratis supaya bisa dilanjut dari HP atau laptop lain.'] : [];
     return j ? `<div class="form" style="padding:14px 16px"><b>${j}</b><p class="redup kecil" style="margin:2px 0 10px">${t}</p><div style="display:flex;gap:8px"><button type="button" class="btn utama" style="flex:1" data-go="#/depan">${AKUN.putus ? 'Masuk atau daftar' : 'Ambil kursi'}</button><button type="button" class="btn" id="nanti">${AKUN.putus ? 'Lanjut tanpa akun' : 'Nanti'}</button></div></div>` : '';
+  }
+  // seberapa bisa dipercaya skor di atas
+  function catatan(P) {
+    const c = [], n = P.skd.length, l = P.skd.filter((t) => t.pass).length;
+    if (n > 1) c.push(l === n ? `Lolos di ${n} try out SKD terakhir berturut-turut.` : l ? `Lolos di ${l} dari ${n} try out SKD terakhir, jadi belum stabil.` : `Belum lolos di ${n} try out SKD terakhir.`);
+    else if (n === 1) c.push('Baru satu try out SKD. Dua atau tiga lagi supaya kelihatan stabil atau tidaknya.');
+    ['TWK', 'TKP'].forEach((k) => { const t = P.dari[k], x = t && t.kenal && t.kenal[k], j = k === 'TWK' ? 30 : 45; if (x >= j / 2) c.push(`${x} dari ${j} soal ${k} sudah pernah kamu lihat, jadi skornya bisa lebih tinggi dari aslinya.`); });
+    return c.length ? `<div class="kecil" style="color:var(--di-pita2);margin-top:18px;display:flex;flex-direction:column;gap:4px">${c.map((x) => `<p>${x}</p>`).join('')}</div>` : '';
   }
   const RADAR = [['verbal', 'Verbal'], ['numerik', 'Numerik'], ['deret', 'Deret'], ['logika', 'Logika'], ['analitis', 'Posisi'], ['figural', 'Figural']];
   const tiuRadar = () => VIZ.radar(RADAR.map(([c, l]) => { const s = ST.cat['TIU:' + c]; return { l, v: s && s.n ? pct(s.c, s.n) : 0, n: s ? s.n : 0 }; }));
@@ -210,21 +223,24 @@
   routes.home = function () {
     kepala('home');
     const P = projection(), wq = Object.keys(ST.wrong).filter((id) => getQ(id)).length, ada = ['TWK', 'TIU', 'TKP'].filter((k) => P[k] != null);
+    const belum = ['TWK', 'TIU', 'TKP'].filter((k) => P[k] == null);
     const kr = ada.length ? kurang(Object.fromEntries(['TWK', 'TIU', 'TKP'].map((k) => [k, P[k] == null ? 999 : P[k]]))) : [];
     const j = new Date().getHours(), salam = j < 11 ? 'Pagi' : j < 15 ? 'Siang' : j < 19 ? 'Sore' : 'Malam', st = streak();
     const [k0, d0] = kr[0] || [], n0 = Math.ceil(d0 / 5);
-    const h1 = !ada.length ? 'Yuk mulai latihan pertamamu.' : !kr.length ? (P.to ? 'Lolos semua ambang. Jaga terus.' : 'Latihanmu sudah di atas ambang.') : kr.length > 1 ? `${kr.map((x) => x[0]).join(' dan ')} masih di bawah ambang.` : k0 === 'TKP' ? `TKP kurang ${d0} poin lagi, terus lolos.` : `Kurang ${n0 === 1 ? 'satu' : n0} soal ${k0} lagi, terus lolos.`;
+    const h1 = !ada.length ? (Object.keys(ST.cat).length ? 'Latihan sudah jalan. Saatnya ukur lewat try out.' : 'Yuk mulai latihan pertamamu.') : !kr.length ? (ada.length < 3 ? `${ada.join(' dan ')} aman. Tinggal ukur ${belum.join(' dan ')}.` : 'Lolos semua ambang. Jaga terus.') : kr.length > 1 ? `${kr.map((x) => x[0]).join(' dan ')} masih di bawah ambang.` : belum.length ? `${k0} kurang ${k0 === 'TKP' ? d0 + ' poin' : n0 + ' soal'} dari ambang.` : k0 === 'TKP' ? `TKP kurang ${d0} poin lagi, terus lolos.` : `Kurang ${n0 === 1 ? 'satu' : n0} soal ${k0} lagi, terus lolos.`;
     const S = SES && !SES.done ? SES : null, nj = S ? Object.keys(S.a).length : 0;
     const tgl = P.to && new Date(P.to.ts).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
     tulis(`<section class="tumpuk" style="gap:18px"><div class="tumpuk" style="gap:8px"><p class="redup" style="font-weight:600">${salam}, ${AKUN.info ? esc(AKUN.info.nama) : 'pejuang NIP'}${st > 1 ? `. ${st} hari beruntun` : ''}</p><h1>${h1}</h1></div>${ajakan()}
-      ${S ? `<div class="form" style="display:flex;align-items:center;gap:14px;padding:14px"><span class="teks" style="flex:1;min-width:0"><b style="font-size:17px">${esc(S.title)}</b><span class="redup kecil">${nj} dari ${S.ids.length} soal${S.kind === 'to' ? ', sisa ' + fmtTime(remaining()) : ''}</span><span class="rel" style="margin-top:8px"><i style="width:${pct(nj, S.ids.length)}%"></i></span></span><button type="button" class="btn utama" data-go="#/sesi">Lanjutkan</button></div>` : !ada.length ? `<button type="button" class="btn utama" data-pr="tiu:deret">Coba 15 soal deret angka</button>` : ''}</section>
-      <section class="pita"><div class="judul" style="margin-bottom:18px"><h2>${P.to ? 'Try out terakhir' : 'Perkiraan dari latihan'}</h2>${tgl ? `<span style="color:var(--di-pita2)">${tgl}</span>` : ''}</div>
-      <div class="tiga">${VIZ.gauge('TWK', P.TWK, 150, 65)}${VIZ.gauge('TIU', P.TIU, 175, 80)}${VIZ.gauge('TKP', P.TKP, 225, 166)}</div>
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:22px">${ada.length === 3 ? `<p style="display:flex;align-items:baseline;gap:8px"><span class="ang" style="font-size:40px" data-naik="${P.TWK + P.TIU + P.TKP}">${P.TWK + P.TIU + P.TKP}</span><span style="color:var(--di-pita2)">total dari 550</span></p>` : '<p style="color:var(--di-pita2);flex:1">Skor muncul setelah 5 soal per bagian atau satu try out.</p>'}
-      ${P.to ? '<button type="button" class="btn putih" id="bh">Buka hasil</button>' : '<button type="button" class="btn putih" data-go="#/to">Mulai try out</button>'}</div></section>
+      ${S ? `<div class="form" style="display:flex;align-items:center;gap:14px;padding:14px"><span class="teks" style="flex:1;min-width:0"><b style="font-size:17px">${esc(S.title)}</b><span class="redup kecil">${nj} dari ${S.ids.length} soal${S.kind === 'to' ? ', sisa ' + fmtTime(remaining()) : ''}</span><span class="rel" style="margin-top:8px"><i style="width:${pct(nj, S.ids.length)}%"></i></span></span><button type="button" class="btn utama" data-go="#/sesi">Lanjutkan</button></div>` : !Object.keys(ST.cat).length ? `<button type="button" class="btn utama" data-pr="tiu:deret">Coba 15 soal deret angka</button>` : ''}</section>
+      <section class="pita"><div class="judul" style="margin-bottom:18px"><h2>${!ada.length ? 'Skormu belum diukur' : P.satu ? 'Try out terakhir' : 'Skor try out terbaru'}</h2>${tgl && P.satu ? `<span style="color:var(--di-pita2)">${tgl}</span>` : ''}</div>
+      ${ada.length ? `<div class="tiga">${VIZ.gauge('TWK', P.TWK, 150, 65)}${VIZ.gauge('TIU', P.TIU, 175, 80)}${VIZ.gauge('TKP', P.TKP, 225, 166)}</div>` : '<p style="color:var(--di-pita2)">Skor di sini cuma diambil dari try out, karena waktunya jalan dan soalnya campur seperti ujian asli. Akurasi latihan dipakai buat mencari area lemah.</p>'}
+      ${catatan(P)}<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:22px">${P.satu ? `<p style="display:flex;align-items:baseline;gap:8px"><span class="ang" style="font-size:40px" data-naik="${P.TWK + P.TIU + P.TKP}">${P.TWK + P.TIU + P.TKP}</span><span style="color:var(--di-pita2)">total dari 550</span></p>` : ''}
+      ${ada.length === 3 ? '' : `<div class="deret-tombol" style="flex:1 1 100%"><button type="button" class="btn putih" data-to="skd">Try out SKD</button><button type="button" class="btn" data-to="${(belum.includes('TIU') ? 'TIU' : belum[0]).toLowerCase()}" style="background:transparent;color:#fff;border-color:var(--rel-pita)">Mini ${belum.includes('TIU') ? 'TIU' : belum[0]}</button></div>`}
+      ${ada.length ? '<button type="button" class="btn putih" id="bh">Buka hasil</button>' : ''}</div></section>
       <div class="dua"><section>${judul('Area lemah', 'akurasi semua latihan')}<div class="form lemah">${WEAK.map((c) => { const a = akCat('TIU:' + c); return `<button type="button" data-pr="tiu:${c}">${GBR[c]}<span><span class="ang">${a == null ? '–' : a + '%'}</span><b style="display:block;margin-top:4px">${NAMA[c]}</b></span></button>`; }).join('')}</div></section>
       <section>${judul('Lanjut ke mana?')}<div class="form">${[['#/review', 'ulang', 'Ulangi soal salah', 'Keluar setelah benar dua kali', wq], ['#/to', 'jam', 'Try out baru', 'SKD 110 soal, SKB 100 soal', ''], ['#/bank', 'cari', 'Jelajah bank soal', 'Cari berdasarkan kata atau bagian', BANK.length]].map(([h, i, a, b, n]) => `<a class="baris" href="${h}">${ik(i)}<span class="teks"><b>${a}</b><span class="redup kecil">${b}</span></span>${n === '' ? '' : `<span class="ang" style="font-size:26px">${n}</span>`}</a>`).join('')}</div></section></div>`);
     if ($('#nanti')) $('#nanti').onclick = () => { if (AKUN.putus) { AKUN.lepas(); location.reload(); return; } ST.set.nanti = 1; save(); render(); };
+    $$('[data-to]').forEach((b) => b.onclick = () => startTO(b.dataset.to));
     if ($('#bh')) $('#bh').onclick = () => openHistory(ST.tos.indexOf(P.to));
   };
 
@@ -404,6 +420,7 @@
   function finish() {
     flushTime(); stopTimer();
     const per = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 }, cnt = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 }, tsec = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 }, right = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 };
+    const kenal = {}; SES.ids.forEach((id) => { const q = getQ(id); if (q && ST.ans[id]) kenal[sectionOf(q)] = (kenal[sectionOf(q)] || 0) + 1; });
     SES.ids.forEach((id, i) => {
       const q = getQ(id); if (!q) return;
       const s = sectionOf(q);
@@ -416,7 +433,7 @@
     if (SES.kind === 'to') {
       const sc = { TWK: per.TWK, TIU: per.TIU, TKP: per.TKP, SKB: per.SKB, total: per.TWK + per.TIU + per.TKP };
       const pass = SES.type === 'skd' ? sc.TWK >= PASS.TWK && sc.TIU >= PASS.TIU && sc.TKP >= PASS.TKP : null;
-      ST.tos.push({ ts: SES.start, type: SES.type, title: SES.title, sc, pass, dur: Math.round((SES.end - SES.start) / 1000), n: SES.ids.length, right, rg: Object.keys(SES.rg).filter((i) => SES.rg[i]).map(Number), items: SES.ids.map((id, i) => [id, SES.a[i] == null ? -1 : SES.a[i], Math.round(SES.t[i] || 0)]) });
+      ST.tos.push({ ts: SES.start, type: SES.type, title: SES.title, sc, pass, dur: Math.round((SES.end - SES.start) / 1000), n: SES.ids.length, right, kenal, rg: Object.keys(SES.rg).filter((i) => SES.rg[i]).map(Number), items: SES.ids.map((id, i) => [id, SES.a[i] == null ? -1 : SES.a[i], Math.round(SES.t[i] || 0)]) });
       if (ST.tos.length > 40) ST.tos.shift();
     }
     save(); saveSes(); FHASIL = 'semua';
@@ -565,12 +582,12 @@
   // ---------- progres ----------
   routes.progres = function () {
     kepala('progres');
-    const S = ST.tos.filter((t) => t.type === 'skd').slice(-12), B = ST.tos.filter((t) => t.type === 'skb').slice(-12), h14 = VIZ.hari14(ST.days), tg = (t) => new Date(t.ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    const S = ST.tos.filter((t) => t.type === 'skd' && serius(t)).slice(-12), SS = ['TIU', 'TWK', 'TKP'].map((k) => [k, skorSub(k).slice(-12)]).filter((x) => x[1].length), semuaT = SS.flatMap((x) => x[1]).sort((a, b) => a.ts - b.ts), B = ST.tos.filter((t) => t.type === 'skb').slice(-12), h14 = VIZ.hari14(ST.days), tg = (t) => new Date(t.ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
     const T = Object.entries(ST.cat).filter(([, s]) => s.n).map(([k, s]) => [catLabel(k).replace(/^(TIU|SKB) · /, ''), s.n, k === 'TKP' ? pct(s.p, s.n * 5) : pct(s.c, s.n), Math.round(s.t / s.n)]).sort((a, b) => a[2] - b[2]);
-    const akhir = S[S.length - 1], kr = akhir ? kurang(akhir.sc).map((x) => x[0]) : [], aman = ['TWK', 'TIU', 'TKP'].filter((k) => !kr.includes(k));
-    const h1 = !T.length ? 'Belum ada data. Mulai satu latihan dulu.' : !akhir ? 'Latihanmu mulai kelihatan polanya.' : !kr.length ? 'Tiga-tiganya di atas ambang.' : aman.length ? `${aman.join(' dan ')} aman. ${kr.join(' dan ')} masih kurang.` : 'Ketiganya masih di bawah ambang.';
+    const akhir = semuaT[semuaT.length - 1], kr = SS.filter(([k, a]) => a[a.length - 1].v < PASS[k]).map((x) => x[0]), aman = SS.map((x) => x[0]).filter((k) => !kr.includes(k));
+    const h1 = !T.length ? 'Belum ada data. Mulai satu latihan dulu.' : !akhir ? 'Latihanmu mulai kelihatan polanya.' : !kr.length ? (aman.length === 3 ? 'Tiga-tiganya di atas ambang.' : `${aman.join(' dan ')} di atas ambang.`) : aman.length ? `${aman.join(' dan ')} aman. ${kr.join(' dan ')} masih kurang.` : `${kr.join(' dan ')} masih di bawah ambang.`;
     const grs = '<div style="border-top:1px solid var(--garis)"></div>';
-    tulis(`<h1>${h1}</h1><div class="dua"><section>${judul('Riwayat skor try out', S.length > 1 ? `${tg(S[0])} sampai ${tg(akhir)}` : '')}${S.length || B.length ? `<div class="form">${[...(S.length ? ['TIU', 'TWK', 'TKP'].map((k) => VIZ.garis(k, S.map((t) => ({ l: tg(t), v: t.sc[k] })), PASS[k])) : []), ...(B.length ? [VIZ.garis('SKB, dari 500', B.map((t) => ({ l: tg(t), v: t.sc.SKB })), null)] : [])].join(grs)}</div>${S.length ? `<p class="kecil redup" style="margin-top:10px">Titik kosong berarti di bawah ambang. Total: ${S.map((t) => t.sc.total).join(', ')}.</p>` : ''}` : '<div class="form kosongan"><p>Grafik muncul setelah try out pertama.</p><button type="button" class="btn utama" data-go="#/to">Pilih try out</button></div>'}</section>
+    tulis(`<h1>${h1}</h1><div class="dua"><section>${judul('Riwayat skor try out', semuaT.length > 1 ? `${tg(semuaT[0])} sampai ${tg(akhir)}` : '')}${SS.length || B.length ? `<div class="form">${[...SS.map(([k, a]) => VIZ.garis(k, a.map((x) => ({ l: tg(x), v: x.v })), PASS[k])), ...(B.length ? [VIZ.garis('SKB, dari 500', B.map((t) => ({ l: tg(t), v: t.sc.SKB })), null)] : [])].join(grs)}</div>${S.length ? `<p class="kecil redup" style="margin-top:10px">Titik kosong berarti di bawah ambang. Mini TO ikut dihitung di subtesnya. Total try out SKD: ${S.map((t) => t.sc.total).join(', ')}.</p>` : ''}` : '<div class="form kosongan"><p>Grafik muncul setelah try out pertama.</p><button type="button" class="btn utama" data-go="#/to">Pilih try out</button></div>'}</section>
       <section>${judul('Kemampuan TIU', 'akurasi per subtes')}<div class="form" style="padding:14px 6px 10px">${tiuRadar()}</div><p class="kecil redup" style="margin-top:10px">Titik kosong berarti di bawah 50% atau belum ada data.</p></section>
       <section><div class="judul"><h2>14 hari terakhir</h2><span><span class="ang" style="font-size:26px">${h14.total}</span> <span class="redup kecil">soal</span></span></div><div class="form" style="padding:14px 12px 10px">${h14.html}</div></section>
       <section>${judul('12 minggu terakhir')}<div class="form" style="padding:14px 14px 12px">${VIZ.heat(ST.days)}</div></section></div>
