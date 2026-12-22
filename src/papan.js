@@ -25,7 +25,7 @@
   }
 
   // ---------- papan peringkat ----------
-  // Orang tampak dari belakang. Urutannya sama dengan VIZ.GAYA di ruang.js: pendek, hijab, panjang, kuncir kuda, keriting, cepol
+  // Cadangan kalau potret 3D (VIZ.gaya) tidak bisa dibuat. Orang tampak dari belakang. Urutannya sama dengan VIZ.GAYA di ruang.js: pendek, hijab, panjang, kuncir kuda, keriting, cepol
   const RB = '#17252F', KL = '#C58E68';
   const telinga = `<circle cx="11.6" cy="18" r="2.2" fill="${KL}"/><circle cx="28.4" cy="18" r="2.2" fill="${KL}"/>`;
   const hijab = `<path d="M20 5.5c-7.6 0-10 6-10 12 0 6.4-2 9.6-5 13.4 5.6 5.4 24.4 5.4 30 0-3-3.8-5-7-5-13.4 0-6-2.4-12-10-12z" fill="#0B3B58"/><path d="M12.5 24c4 4 11 4 15 0M20 27v7" fill="none" stroke="#4E86A6" stroke-width="1.6" stroke-linecap="round"/>`;
@@ -37,7 +37,8 @@
     telinga + `<g fill="${RB}"><circle cx="20" cy="16" r="8.5"/><circle cx="13.5" cy="11.5" r="4"/><circle cx="20" cy="8" r="4.2"/><circle cx="26.5" cy="11.5" r="4"/><circle cx="12.5" cy="17.5" r="3.3"/><circle cx="27.5" cy="17.5" r="3.3"/><circle cx="20" cy="22.5" r="4"/></g>`,
     telinga + `<g fill="${RB}"><circle cx="20" cy="6.8" r="4.6"/><path d="M11.6 19c-.8-7 2.6-10 8.4-10s9.2 3 8.4 10c-.5 4.4-3 7-8.4 7s-7.9-2.6-8.4-7z"/></g><path d="M17 10.4q3 1.3 6 0" fill="none" stroke="#5F7785" stroke-width="1.4" stroke-linecap="round"/>`,
   ];
-  const orang = (g) => { const n = RUPA.length, i = ((Math.trunc(num(g)) % n) + n) % n; return `<svg class="pp-org" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 40c.5-7.5 5-10.5 14-10.5S33.5 32.5 34 40z" fill="#fff"/><path d="M16.5 22h7v8.5q-3.5 2-7 0z" fill="${KL}"/>${RUPA[i]}</svg>`; };
+  const siluet = (g) => { const n = RUPA.length, i = ((Math.trunc(num(g)) % n) + n) % n; return `<svg class="pp-org" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 40c.5-7.5 5-10.5 14-10.5S33.5 32.5 34 40z" fill="#fff"/><path d="M16.5 22h7v8.5q-3.5 2-7 0z" fill="${KL}"/>${RUPA[i]}</svg>`; };
+  const orang = (g) => { const i = Math.trunc(num(g)); return VIZ.gaya(i >= 0 && i < RUPA.length ? i : 0); };
 
   const TAB = [['poin', 'Poin minggu ini'], ['to', 'Skor try out'], ['runtun', 'Beruntun']];
   const SATUAN = { poin: 'poin', to: 'dari 550', runtun: 'hari' };
@@ -86,5 +87,5 @@
       <div class="pp-sisi">${tamu}<div class="pp-hitung"><h3>${HITUNG[tab][0]}</h3>${HITUNG[tab][1]}</div><p class="pp-iseng redup kecil">Papan ini buat seru-seruan saja. Angkanya dikirim dari browser masing-masing, jadi bukan penilaian resmi.</p></div></div></section>`;
   }
 
-  Object.assign(VIZ, { menu, papan });
+  Object.assign(VIZ, { menu, papan, siluet });
 })();

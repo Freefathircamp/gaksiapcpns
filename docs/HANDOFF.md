@@ -4,14 +4,15 @@ Ditulis 22 Desember 2026. Aturan umum ada di `CLAUDE.md`.
 
 ## Posisi
 
-- `main` (9ee9569) sudah tayang: desain Laut, akun multi-user, ruang ujian, nama kustom, skor dari try out.
-- Branch ini baru berisi dokumen dan alat uji. **Empat fitur di bawah belum ada kodenya**; baru riset dan rencana.
-- Semua uji lulus di titik ini. Pendaftaran di situs yang tayang belum pernah dicoba; itu bagian pemilik.
+- `main` (9ee9569) sudah tayang: desain Laut, akun multi-user, ruang ujian lama, nama kustom, skor dari try out.
+- Keempat fitur di branch ini **sudah jadi**: soal TWK/TKP, menu harian, ruang ujian 3D, papan peringkat. Belum digabung ke `main`.
+- Yang tersisa, keduanya butuh izin pemilik: migrasi `0002_papan.sql` ke D1 asli, lalu gabung ke `main`.
+- Ruang 3D baru diuji di Chromium komputer, belum di HP sungguhan. Pendaftaran di situs yang tayang juga belum pernah dicoba.
 
 Permintaan pemilik: "boleh yang no 1 dan no 3. sekalian pengen ganti/nambah visualisasi ruangan dong, yang lebih menarik tapi gak alay. terus biar compe ada leaderboard?"
 No 1 = perbanyak soal TWK dan TKP, no 3 = menu harian otomatis.
 
-Rincian di bawah adalah usulan, bukan syarat dari pemilik, kecuali yang dikutip.
+Rincian di bawah adalah catatan rancangan. Kalau berbeda dengan kode, kode yang berlaku.
 
 ## 1. Soal TWK dan TKP orisinal
 
@@ -91,14 +92,15 @@ Belum dicek: aturan EYD V. Rujukannya https://ejaan.kemendikdasmen.go.id.
 
 ## 3. Ruang ujian
 
-"Lebih menarik tapi gak alay." Sekarang berupa denah kursi datar (`isiRuang()`, `kursiHtml`, `detailKursi`; CSS `.ruang .denah .meja-cat`).
+Pemilik suka konsep ruang ujian, menolak versi isometrik ("serem amat mukanya") dan yang terlalu penuh, lalu memilih 3D ringan dengan satu ruangan utuh.
 
-- `VIZ.ruang`: ruang CAT isometrik dalam SVG. Kursi = nomor tetap, 24 kursi per ruang, tab untuk ruang berikutnya.
-- Dinding depan dengan jam WIB sungguhan, jendela mengikuti waktu (pagi, siang, sore, malam).
-- Yang online tampak dari belakang berbaju putih-hitam dengan monitor menyala. Yang tidak online kursinya kosong. Kursi sendiri dan sisa ≤2 hari diberi penanda oranye.
-- Gaya orang bisa dipilih (rambut/hijab, kolom `gaya`).
-- Halaman baru `#/ruang`, ringkasannya di beranda dan halaman depan. Halaman akun tinggal pengaturan.
-- `GET ruang` sekarang maksimal 60 orang. Tetap harus terbaca dan bisa diketuk di 360px.
+- `src/ruang.js`: WebGL polos tanpa pustaka, sekitar 12 KB terkompres. `VIZ.ruangHidup(el, {orang, saya, no, ringkas, onPilih, onHilang})` mengembalikan `{baru, pilih, hentikan}`.
+- 12 kursi per ruang (3 x 4). Angkanya ada di dua tempat dan harus sama: `ISI_RUANG` di `server/index.js` dan `src/app.js`.
+- `ringkas` (beranda, halaman depan): dua baris saja, tempat duduk sendiri atau yang paling ramai.
+- Gerak hanya dari kejadian: datang lewat pintu, pergi, diketuk, sesekali mengetik. Kalau tidak ada yang bergerak, tidak ada gambar baru yang dihitung.
+- Layar di dinding = yang belajar dan soal hari ini di ruang itu. Jam, langit, dan cahaya mengikuti WIB. Oranye = kursi sendiri dan sisa 2 hari atau kurang.
+- Dinding samping memudar kalau kamera ada di baliknya. Tanpa WebGL tampil daftar nama yang bisa diketuk.
+- `VIZ.gaya(i)`: potret dari model yang sama, dipakai di halaman akun dan papan peringkat. Cadangannya `VIZ.siluet` di `papan.js`.
 
 ## 4. Leaderboard
 

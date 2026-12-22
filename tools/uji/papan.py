@@ -8,13 +8,13 @@ def db(q,*a):
 wib=dt.datetime.now(dt.timezone.utc)+dt.timedelta(hours=7);hr=wib.date().isoformat();kmrn=(wib.date()-dt.timedelta(days=1)).isoformat()
 senin=(wib.date()-dt.timedelta(days=wib.weekday())).isoformat();lalu=(wib.date()-dt.timedelta(days=wib.weekday()+7)).isoformat();now=int(time.time()*1000)
 with sync_playwright() as pw:
-    b=pw.chromium.launch()
-    # 40 orang = 2 ruang; didaftarkan langsung ke database supaya tidak kena batas pendaftaran per IP
+    b=pw.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist'])  # ruang 3D butuh WebGL
+    # 40 orang = 4 ruang berisi 12; didaftarkan langsung ke database supaya tidak kena batas pendaftaran per IP
     awal=db('select coalesce(max(kursi),0) from akun')[0][0]
     for i in range(40):
         db('insert into akun(id,email,nama,kursi,garam,sandi,dibuat,terakhir,total,hari,hari_n,runtun,gaya,minggu,poin,to_skor,ikut_to,tampil) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',f'p{i}',f'p{i}@contoh.id',f'Orang {i}',awal+i+1,'x','x',now,now-[0,3e7,60e3,2e8,0,3.4e8][i%6],i*10,hr if i%3 else kmrn,i%5*7,i%9,-1 if i%2 else i%6,senin if i!=39 else lalu,400-i*8 if i!=39 else 9999,300+i,1 if i%2 else 0,0 if i==0 else 1)
     time.sleep(11)
-    r=b.new_context().request;R=r.get(U+'api/ruang?no=1').json();print('ruang 1:',len(R['orang']),'orang, banyak',R['banyak'],'kursi',R['orang'][0]['kursi'],'-',R['orang'][-1]['kursi'],'| gaya sah',all(0<=x['gaya']<6 for x in R['orang']))
+    r=b.new_context().request;R=r.get(U+'api/ruang?no=1').json();print('ruang 1 (harap 10-12 orang, banyak 4):',len(R['orang']),'orang, banyak',R['banyak'],'kursi',R['orang'][0]['kursi'],'-',R['orang'][-1]['kursi'],'| gaya sah',all(0<=x['gaya']<6 for x in R['orang']))
     print('ruang tanpa nomor:',r.get(U+'api/ruang').json()['no'],'| nomor ngawur:',r.get(U+'api/ruang?no=999').json()['no'],r.get(U+'api/ruang?no=abc').status)
     P=r.get(U+'api/papan').json();print('tanpa akun:',{k:(len(v['isi']),v['saya']) for k,v in P.items()})
     print('poin:',[(x['nama'],x['nilai']) for x in P['poin']['isi'][:3]],'harap Orang 1 98, Orang 2 96, Orang 3 94 (Orang 0 sembunyi, Orang 39 minggu lalu)')
@@ -32,11 +32,14 @@ with sync_playwright() as pw:
     # gaya
     q=ctx(b,390,844);q.fill('#fe','gaya@contoh.id');q.fill('#fp','rahasia-banget');q.click('#fk');q.wait_for_timeout(3500);ke(q,'#/akun');q.click('[data-gaya="4"]');q.wait_for_timeout(700);print('gaya:',db("select gaya from akun where email='gaya@contoh.id'"),q.get_attribute('[data-gaya="4"]','aria-pressed'));q.screenshot(path='akun-gaya.png',full_page=True)
     ke(q,'#/ruang','ruang-390');q.click('#kk');q.wait_for_timeout(1200);print('kursiku:',q.inner_text('#rket').replace('\n',' | '));q.screenshot(path='ruang-kursiku.png',full_page=True)
-    q.click('[data-ruang="1"]');q.wait_for_timeout(1200);print('pindah ruang:',q.locator('#rtab [aria-pressed=true]').inner_text(),q.locator('.rk-k[data-k]').count(),'kursi bisa diketuk')
-    ke(q,'#/','ruang-beranda')
+    q.click('[data-ruang="1"]');q.wait_for_timeout(1200);print('pindah ruang:',q.locator('#rtab [aria-pressed=true]').inner_text(),q.locator('.r3-nm').count(),'nama di kursi, 3D:',q.locator('#ruang canvas').count(),'harap 1')
+    ke(q,'#/','ruang-beranda');q.locator('#ruang').scroll_into_view_if_needed();q.wait_for_timeout(600);q.screenshot(path='ruang-ringkas.png')
     for w,g in((360,True),(1280,False)):
         x=ctx(b,w,800,None,g);x.evaluate("localStorage.setItem('gsc.tamu','1')")
         for h,n in(('#/depan','depan'),('#/ruang','ruang'),('#/papan','papan')): ke(x,h,f'{n}-{w}')
+    # tanpa WebGL: daftar nama yang bisa diketuk
+    x=ctx(b,360,800);x.add_init_script("const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return /webgl/.test(t)?null:g.call(this,t,...a)}");x.evaluate("localStorage.setItem('gsc.tamu','1')");x.reload();x.wait_for_timeout(1000);ke(x,'#/ruang');x.wait_for_timeout(800)
+    x.click('.r3-daftar button');print('tanpa WebGL:',x.locator('.r3-daftar button').count(),'nama |',x.inner_text('#rket').replace('\n',' | '));x.screenshot(path='ruang-daftar.png',full_page=True)
     # poin: soal yang sama cuma sekali sehari, dan gabungan dua perangkat
     print('gabung poin:',p.evaluate("()=>{const f=(b,s)=>({poin:{'2026-01-05':{b,s}}}),k=(o)=>Object.values(o.poin['2026-01-05']).join('/');return [k(AKUN.gabung(f(13,4),f(15,2),f(10,2))),k(AKUN.gabung(f(13,4),f(15,2),null)),k(AKUN.gabung(f(3,1),{},f(0,0)))]}"),"harap ['18/4', '13/4', '3/1']")
     b.close()

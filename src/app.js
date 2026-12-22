@@ -282,7 +282,7 @@
       ${ada.length ? '<button type="button" class="btn putih" id="bh">Buka hasil</button>' : ''}</div></section>
       <div class="dua"><section>${judul('Area lemah', 'akurasi semua latihan')}<div class="form lemah">${WEAK.map((c) => { const a = akCat('TIU:' + c); return `<button type="button" data-pr="tiu:${c}">${GBR[c]}<span><span class="ang">${a == null ? '–' : a + '%'}</span><b style="display:block;margin-top:4px">${NAMA[c]}</b></span></button>`; }).join('')}</div></section>
       <section>${judul('Lanjut ke mana?')}<div class="form">${[['#/review', 'ulang', 'Ulangi soal salah', 'Keluar setelah benar dua kali', wq], ['#/to', 'jam', 'Try out baru', 'SKD 110 soal, SKB 100 soal', ''], ['#/papan', 'podium', 'Papan peringkat', 'Poin mingguan, mulai lagi tiap Senin', ''], ['#/bank', 'cari', 'Jelajah bank soal', 'Cari berdasarkan kata atau bagian', BANK.length]].map(([h, i, a, b, n]) => `<a class="baris" href="${h}">${ik(i)}<span class="teks"><b>${a}</b><span class="redup kecil">${b}</span></span>${n === '' ? '' : `<span class="ang" style="font-size:26px">${n}</span>`}</a>`).join('')}</div></section></div>
-      <section class="ruangan" data-ruangan hidden>${judul('Ruang ujian', 'langsung, sekarang')}${wadahRuang(true)}<button type="button" class="btn lebar" data-go="#/ruang">Lihat seisi ruangan</button></section>`);
+      <section class="ruangan r3-ringkas" data-ruangan hidden>${judul('Ruang ujian', 'langsung, sekarang')}${wadahRuang(true)}<button type="button" class="btn lebar" data-go="#/ruang">Lihat seisi ruangan</button></section>`);
     bukaRuang(true);
     if ($('#nanti')) $('#nanti').onclick = () => { if (AKUN.putus) { AKUN.lepas(); location.reload(); return; } ST.set.nanti = 1; save(); render(); };
     $$('[data-to]').forEach((b) => b.onclick = () => startTO(b.dataset.to));
@@ -656,27 +656,28 @@
   // ---------- halaman depan ----------
   const detailKursi = (o) => `<b>${esc(o.nama)}, kursi ${o.kursi}</b><br>${o.online ? 'Lagi belajar' : o.sisa >= 5 ? 'Baru saja istirahat' : `Kursi dicabut ${o.sisa} hari lagi kalau tidak muncul`}. ${o.hari ? o.hari + ' soal hari ini' : 'Belum mulai hari ini'}${o.runtun > 1 ? `, ${o.runtun} hari beruntun` : ''}.`;
   // satu ruang ujian per layar. RG.no = ruang yang dibuka (0 = biar server pilih yang paling ramai)
+  const ISI_RUANG = 12; // sama dengan di server/index.js
   const RG = { no: 0, pilih: 0, tampak: 0, ringkas: false, hidup: null, orang: [] };
   const kursiku = () => (AKUN.info && !AKUN.putus ? AKUN.info.kursi : 0);
   const wadahRuang = (ringkas) => `<div id="rn" class="rn"></div>${ringkas ? '' : '<div id="rtab"></div>'}<div id="ruang"></div>${ringkas ? '' : '<p id="rket" class="rket" aria-live="polite">Membuka ruang ujian…</p>'}`;
   function bukaRuang(ringkas) {
     if (RG.hidup) RG.hidup.hentikan();
-    Object.assign(RG, { no: Math.ceil(kursiku() / 24), pilih: 0, tampak: 0, ringkas, hidup: null });
+    Object.assign(RG, { no: Math.ceil(kursiku() / ISI_RUANG), pilih: 0, tampak: 0, ringkas, hidup: null });
     clearInterval(DENYUT); isiRuang(); DENYUT = setInterval(() => { if (!document.hidden) isiRuang(); }, 28000);
   }
   async function isiRuang() {
     let R; const minta = RG.no;
     try { R = await AKUN.ruang(minta); } catch (e) { const k = $('#rket'); if (k && !RG.tampak) k.textContent = 'Ruang ujian belum bisa dibuka. Kamu tetap bisa belajar seperti biasa.'; return; }
     const el = $('#ruang'); if (!el || minta !== RG.no) return;
-    RG.no = R.no; RG.orang = R.orang; const saya = kursiku(), o = { saya, ruang: R.no, ringkas: RG.ringkas, pilih: RG.pilih };
+    RG.no = R.no; RG.orang = R.orang; const saya = kursiku();
     $('#rn').innerHTML = [[R.belajar, 'lagi belajar'], [R.total, 'punya kursi'], [R.soal, 'soal hari ini']].map(([a, b]) => `<p><span class="ang">${a}</span>${b}</p>`).join('');
     const bungkus = el.closest('[data-ruangan]'); if (bungkus) bungkus.hidden = false;
-    const ket = () => { const k = $('#rket'), x = RG.orang.find((y) => y.kursi === RG.pilih); if (k) k.innerHTML = x ? detailKursi(x) : RG.orang.length ? 'Ketuk orangnya buat lihat dia siapa. Geser ruangannya buat melihat dari sisi lain.' : '<b>Ruangannya masih kosong.</b><br>Belum ada yang duduk di sini.'; };
-    if (RG.tampak === R.no) VIZ.ruangBaru(el, R.orang, o);
+    const ket = () => { const k = $('#rket'), x = RG.orang.find((y) => y.kursi === RG.pilih); if (k) k.innerHTML = x ? detailKursi(x) : RG.orang.length ? 'Ketuk orangnya buat lihat dia siapa. Geser buat memutar ruangannya.' : '<b>Ruangannya masih kosong.</b><br>Belum ada yang duduk di sini.'; };
+    if (RG.tampak === R.no) RG.hidup.baru(R.orang);
     else {
       if (RG.hidup) RG.hidup.hentikan();
-      el.innerHTML = VIZ.ruang(R.orang, o); RG.tampak = R.no;
-      RG.hidup = VIZ.ruangHidup(el, { orang: R.orang, saya, onPilih: (k) => { RG.pilih = k || 0; ket(); } });
+      RG.tampak = R.no;
+      RG.hidup = VIZ.ruangHidup(el, { orang: R.orang, saya, no: R.no, ringkas: RG.ringkas, onHilang: () => { RG.tampak = 0; isiRuang(); }, onPilih: (k) => { RG.pilih = k || 0; ket(); } });
     }
     const t = $('#rtab'); if (t && (+t.dataset.n !== R.banyak || +t.dataset.no !== R.no)) {
       t.dataset.n = R.banyak; t.dataset.no = R.no; t.innerHTML = VIZ.ruangTab(R.banyak, R.no);
@@ -689,7 +690,7 @@
     kepala('', '#/', 'Beranda'); const k = kursiku();
     tulis(`<section class="ruangan"><h1>Ruang ujian</h1>${wadahRuang()}<div class="deret-tombol">${k ? '<button type="button" class="btn" id="kk">Ke kursiku</button><button type="button" class="btn" data-go="#/akun">Ganti gaya</button>' : '<button type="button" class="btn utama" data-go="#/depan">Ambil kursimu</button>'}</div></section><section id="rajin" style="max-width:760px;width:100%"></section>`);
     if (k) $('#kk').onclick = () => {
-      const no = Math.ceil(k / 24), f = () => { if (RG.hidup && RG.orang.some((x) => x.kursi === k)) RG.hidup.pilih(k); else toast('Namamu lagi disembunyikan, jadi kursinya tampak kosong.'); };
+      const no = Math.ceil(k / ISI_RUANG), f = () => { if (RG.hidup && RG.orang.some((x) => x.kursi === k)) RG.hidup.pilih(k); else toast('Namamu lagi disembunyikan, jadi kursinya tampak kosong.'); };
       if (no === RG.tampak) f(); else { RG.no = no; RG.pilih = 0; isiRuang().then(f); }
     };
     bukaRuang(false);
@@ -728,7 +729,7 @@
       ${bawa ? '<label class="centang"><input type="checkbox" id="fb" checked><span>Bawa progres yang sudah ada di perangkat ini</span></label>' : ''}
       <p id="fg" role="alert" class="galat" hidden></p><button type="submit" class="btn utama lebar" id="fk"></button><p class="kecil redup" id="fc"></p></form>
       <button type="button" class="btn lebar" id="tk">Coba dulu tanpa akun</button></section>
-      <section class="ruangan">${judul('Ruang ujian', 'langsung, sekarang')}${wadahRuang(true)}<button type="button" class="btn lebar" data-go="#/ruang">Lihat seisi ruangan</button></section></div>
+      <section class="ruangan r3-ringkas">${judul('Ruang ujian', 'langsung, sekarang')}${wadahRuang(true)}<button type="button" class="btn lebar" data-go="#/ruang">Lihat seisi ruangan</button></section></div>
       <div class="depan-isi"><section>${judul('Coba satu soal', 'langsung kerjakan')}<div id="cicip"></div></section>
       <div class="tumpuk jauh"><section id="rajin"></section>
       <section>${judul('Aturannya cuma satu')}<div class="form" style="padding:18px 16px"><p><b>Lima hari gak muncul, kursi dicabut.</b> Akun dan progresnya dihapus otomatis, biar kursinya bisa dipakai orang lain.</p><div class="lima">${[1, 2, 3, 4, 5].map((n) => `<span><i style="opacity:${(1.12 - n * 0.18).toFixed(2)}"></i>Hari ${n}</span>`).join('')}</div><p class="kecil redup">Cukup buka webnya sambil masuk akun, hitungannya mulai lagi dari awal. Progres di HP kamu tetap ada, jadi kalau kena cabut tinggal daftar ulang.</p></div></section>

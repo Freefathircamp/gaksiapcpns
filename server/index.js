@@ -81,8 +81,8 @@ async function siapa(req, env) {
 }
 async function wajib(req, env) { const a = await siapa(req, env); if (!a) throw new Galat(401, 'Sesi habis. Masuk lagi, ya.'); return a; }
 
-// Ruang ujian: 24 kursi per ruang. Tanpa nomor ruang, yang dibuka ruang paling ramai.
-const ISI_RUANG = 24, JEDA = 10e3;
+// Ruang ujian: 12 kursi per ruang (src/app.js memakai angka yang sama). Tanpa nomor ruang, yang dibuka ruang paling ramai.
+const ISI_RUANG = 12, JEDA = 10e3;
 let RUANG = {}, PAPAN = null; // simpanan 10 detik supaya banyak penonton tidak membebani database
 const lupaRuang = () => { RUANG = {}; PAPAN = null; };
 const gayaOrang = (a) => (a.gaya >= 0 ? a.gaya : a.kursi % GAYA);
