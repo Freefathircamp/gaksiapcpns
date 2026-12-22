@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     n=p.locator('.no').count();print('nomor',n)
     p.click('.opt >> nth=1');p.click('#rg');p.screenshot(path='ujian.png');p.click('#nomor');p.wait_for_timeout(500);p.screenshot(path='nomor.png');p.click('.no >> nth=40');p.wait_for_timeout(500);p.screenshot(path='ujian41.png')
     # jawab semua lewat UI: kunci diketahui dari GEN/BANK
-    kunci=p.evaluate("""async()=>{const B={};for(const f of ['bank-1','bank-2','bank-3','bank-4','extras'])(await(await fetch(f+'.json')).json()).forEach(q=>B[q.id]=q);const S=JSON.parse(localStorage.getItem('skdprep.sesi'));return S.ids.map(id=>{let q=B[id];if(!q){const[,t,s,o]=id.split(':');const x={};if(o)o.split(',').forEach(k=>{const[a,b]=k.split('=');x[a]=b});q=GEN.types[t].make(GEN.util.rng(+s),x)}return q.s=='TKP'?q.sc.indexOf(5):q.k})}""")
+    kunci=p.evaluate("""async()=>{const B={};for(const f of ['bank-1','bank-2','bank-3','bank-4','bank-5','extras'])(await(await fetch(f+'.json')).json()).forEach(q=>B[q.id]=q);const S=JSON.parse(localStorage.getItem('skdprep.sesi'));return S.ids.map(id=>{let q=B[id];if(!q){const[,t,s,o]=id.split(':');const x={};if(o)o.split(',').forEach(k=>{const[a,b]=k.split('=');x[a]=b});q=GEN.types[t].make(GEN.util.rng(+s),x)}return q.s=='TKP'?q.sc.indexOf(5):q.k})}""")
     print(kunci[:10],None in kunci)
     # nomor 1 salah, 2 kosong, lainnya benar kecuali 31-60 salah
     p.evaluate("""async k=>{const w=ms=>new Promise(r=>setTimeout(r,ms));for(let i=0;i<110;i++){document.querySelectorAll('.no')[i].click();if(i==1)continue;const bad=i==0||(i>=30&&i<50);document.querySelectorAll('.opt')[bad?(k[i]+1)%5:k[i]].click();}}""",kunci)

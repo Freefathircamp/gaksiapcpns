@@ -404,8 +404,8 @@
     const kunci = L[q.s === 'TKP' && q.sc ? q.sc.indexOf(5) : q.k], salah = q.s === 'TKP' ? pts(q, ans) <= 3 : !isOk(q, ans);
     const v = ans == null ? [`Tidak dijawab, ${q.s === 'TKP' ? 'nilai 5 ada di' : 'kuncinya'} ${kunci}`, ''] : q.s === 'TKP' ? [`Nilaimu ${pts(q, ans)} dari 5`, pts(q, ans) === 5 ? 'Ini jawaban terbaik.' : `Jawaban terbaik ${kunci}.`] : isOk(q, ans) ? ['Benar', 'Cocokkan caramu dengan pembahasan ini.'] : [`Belum tepat, jawabannya ${kunci}`, ''];
     if (ans != null && salah && !SES.done) v[1] = (v[1] + ' Soal ini masuk antrean soal salah.').trim();
-    const src = q.gen ? 'Soal dibuat otomatis oleh aplikasi, kuncinya dihitung program.' : q.own ? 'Soal tambahan untuk latihan ini, bukan dari bank soal kamu.' : `Sumber: ${esc(q.src)}${q.url ? `, <a href="${esc(q.url)}" target="_blank" rel="noopener" style="text-decoration:underline">buka tautan</a>` : ''}`;
-    return `<div class="vonis"><h2 style="color:var(--${ans == null ? 'tinta' : salah ? 'merah' : 'hijau'})">${v[0]}</h2>${v[1] ? `<p class="redup" style="margin-top:4px">${v[1]}</p>` : ''}</div>${bandingHtml(q, true)}<div class="bahas"><div class="etext">${txt(q, 'e')}</div>${q.s === 'TKP' && q.est ? '<p class="kecil redup">Nilai opsi selain yang terbaik adalah perkiraan.</p>' : ''}<p class="kecil redup">${src}</p>${q.s === 'TIU' && CL[q.cl] ? `<a class="btn" href="#/materi/${q.cl}">Buka materi ${esc(CL[q.cl])}</a>` : ''}</div>`;
+    const src = q.gen ? 'Soal dibuat otomatis oleh aplikasi, kuncinya dihitung program.' : q.own ? 'Soal orisinal buatan aplikasi ini, bukan soal resmi BKN.' : `Sumber: ${esc(q.src)}${q.url ? `, <a href="${esc(q.url)}" target="_blank" rel="noopener" style="text-decoration:underline">buka tautan</a>` : ''}`;
+    return `<div class="vonis"><h2 style="color:var(--${ans == null ? 'tinta' : salah ? 'merah' : 'hijau'})">${v[0]}</h2>${v[1] ? `<p class="redup" style="margin-top:4px">${v[1]}</p>` : ''}</div>${bandingHtml(q, true)}<div class="bahas"><div class="etext">${txt(q, 'e')}</div>${q.s === 'TKP' && q.est ? '<p class="kecil redup">Nilai opsi selain yang terbaik adalah perkiraan.</p>' : ''}${q.ref ? `<p class="kecil"><b>Dasar:</b> ${esc(q.ref)}</p>` : ''}<p class="kecil redup">${src}</p>${q.s === 'TIU' && CL[q.cl] ? `<a class="btn" href="#/materi/${q.cl}">Buka materi ${esc(CL[q.cl])}</a>` : ''}</div>`;
   }
   async function askFinish() {
     const n = SES.ids.length, jw = Object.keys(SES.a).length, rg = Object.values(SES.rg).filter(Boolean).length, S = SES;
@@ -709,7 +709,7 @@
   });
 
   // ---------- muat data ----------
-  Promise.all(['bank-1.json', 'bank-2.json', 'bank-3.json', 'bank-4.json', 'extras.json'].map((f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); }))).then((parts) => {
+  Promise.all(['bank-1.json', 'bank-2.json', 'bank-3.json', 'bank-4.json', 'bank-5.json', 'extras.json'].map((f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); }))).then((parts) => {
     BANK = [].concat(...parts); BANK.forEach((q) => (BY[q.id] = q));
     tombolAkun(); render(); pasangAkun();
     try { const m = sessionStorage.getItem('gsc.salam'); sessionStorage.removeItem('gsc.salam'); if (m && AKUN.info) toast(m === 'daftar' ? `Kursi ${AKUN.info.kursi} punyamu. Halo, ${AKUN.info.nama}! Nama bisa diganti di menu akun.` : `Halo lagi, ${AKUN.info.nama}.`); } catch (e) { /* tidak penting */ }

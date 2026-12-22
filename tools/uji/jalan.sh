@@ -17,4 +17,5 @@ case " $DAFTAR " in *" akun "*)
   for i in $(seq 60); do curl -sf http://localhost:8787/api/ruang >/dev/null && break; sleep 1; done;;
 esac
 sleep 1
+echo "== bank"; python3 "$AKAR/tools/uji/bank.py"
 for t in $DAFTAR; do echo "== $t"; python3 "$AKAR/tools/uji/$t.py"; done
