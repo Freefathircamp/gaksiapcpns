@@ -136,6 +136,28 @@
     const lg = (log, d, m) => { if (!log) return; log.push(m); (log.s || (log.s = [])).push(d.slice()); };
     function prop(dom, log) {
       let changed = true, guard = 0;
+      // semua berbeda: posisi yang sudah pasti dicoret dari yang lain
+      function excl() {
+        let again = true;
+        while (again) {
+          again = false;
+          for (let v = 0; v < n; v++) {
+            const b = bits(dom[v]);
+            if (b.length !== 1) continue;
+            const hit = [];
+            for (let w = 0; w < n; w++) if (w !== v && dom[w] & (1 << b[0])) { dom[w] &= ~(1 << b[0]); hit.push(w); }
+            if (!hit.length) continue;
+            changed = true; again = true;
+            const dead = hit.find((w) => !dom[w]);
+            if (dead !== undefined) { lg(log, dom, `${N[dead]} tidak kebagian tempat: <b>bertentangan</b>.`); return false; }
+            const fixed = hit.filter((w) => bits(dom[w]).length === 1);
+            let m = `${cap(f.pos(b[0]))} sudah milik ${N[v]}, jadi dicoret untuk yang lain.`;
+            if (fixed.length) m += ' ' + fixed.map((w) => `${N[w]} tinggal <b>${f.pos(bits(dom[w])[0])}</b>.`).join(' ');
+            lg(log, dom, m);
+          }
+        }
+        return true;
+      }
       while (changed && guard++ < 50) {
         changed = false;
         for (let ci = 0; ci < cons.length; ci++) {
@@ -168,19 +190,9 @@
               }
             }
           }
+          if (!excl()) return false;
         }
-        // semua berbeda: posisi yang sudah pasti dicoret dari yang lain
-        for (let v = 0; v < n; v++) {
-          const b = bits(dom[v]);
-          if (b.length === 1) {
-            for (let w = 0; w < n; w++) if (w !== v && dom[w] & (1 << b[0])) {
-              dom[w] &= ~(1 << b[0]); changed = true;
-              if (!dom[w]) { lg(log, dom, `${N[w]} tidak kebagian tempat: <b>bertentangan</b>.`); return false; }
-              const bb = bits(dom[w]);
-              if (bb.length === 1 && log) lg(log, dom, `${cap(f.unit)} lain sudah terisi, jadi ${N[w]} pasti di <b>${f.pos(bb[0])}</b>.`);
-            }
-          }
-        }
+        if (!excl()) return false;
         for (let p = 0; p < n; p++) {
           const who = []; for (let v = 0; v < n; v++) if (dom[v] & (1 << p)) who.push(v);
           if (who.length === 0) { lg(log, dom, `${cap(f.pos(p))} tidak bisa diisi siapa pun: <b>bertentangan</b>.`); return false; }
