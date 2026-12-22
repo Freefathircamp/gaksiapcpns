@@ -375,8 +375,8 @@
     const full = (1 << n) - 1;
     const st = [{ t: 'Mulai: semua orang masih mungkin di semua ' + f.unit + '.', d: Array(n).fill(full) }];
     ex.lines.forEach((l, i) => st.push({ t: l, d: ex.lines.s[i] }));
-    const vb = ex.branches.find((b) => b.res === 'valid');
-    if (vb) { st.push({ t: vb.head + ' (kasus yang berhasil).', d: vb.d0 }); vb.lines.forEach((l, i) => vb.s[i] && st.push({ t: l, d: vb.s[i] })); }
+    const vb = ex.branches.find((b) => b.res === 'valid') || ex.branches.find((b) => b.res === 'terbuka');
+    if (vb) { st.push({ t: vb.head + (vb.res === 'valid' ? ' (kasus yang berhasil).' : ' (kasus yang tidak gugur).'), d: vb.d0 }); vb.lines.forEach((l, i) => vb.s[i] && st.push({ t: l, d: vb.s[i] })); }
     const pl = []; for (let k = 0; k < n; k++) pl.push(f.pos(k).replace(f.unit + ' ', ''));
     e += `<div class="gviz" data-g="${encodeURIComponent(JSON.stringify({ N, pl, u: f.unit, st }))}"></div>`;
     if (ex.lines.length) e += '<details class="steptxt"><summary>Langkah dalam bentuk teks</summary><ol class="steps">' + ex.lines.slice(0, 14).map((l) => `<li>${l}</li>`).join('') + '</ol></details>';
