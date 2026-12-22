@@ -115,7 +115,13 @@
       ? `Semua ${S} berada di dalam ${M}, sedangkan ${M} terpisah total dari ${P}. Maka tidak ada ${S} yang menyentuh ${P}.`
       : `Semua ${P} berada di dalam ${M}, sedangkan ${S} terpisah total dari ${M}. Maka ${S} juga terpisah dari ${P}.`;
     if (c.f === 'I') return `Ada ${c.a === 0 ? S : P} yang pasti ikut masuk ke ${c.a === 0 ? P : S} melalui ${M}: bagian yang beririsan dengan ${M} terbawa ke himpunan yang memuat seluruh ${M}. Maka "${SENT.I(T[c.a], T[c.b])}" pasti benar.`;
-    return `Ada ${T[c.a]} yang pasti berada di luar ${T[c.b]}: bagian ${T[c.a]} yang terhubung dengan ${M} terpisah dari ${T[c.b]} (atau bagian ${T[c.a]} yang di luar ${M} otomatis di luar ${T[c.b]}). Maka "${SENT.O(T[c.a], T[c.b])}" pasti benar.`;
+    const X = T[c.a], Y = T[c.b];
+    const pm = (u) => prem.find((p) => (p.a === u && p.b === 1) || (p.a === 1 && p.b === u));
+    const px = pm(c.a), py = pm(c.b);
+    if (px && py && py.f === 'E' && px.f !== 'E' && !(px.f === 'O')) return `Ada ${X} yang juga ${M}. Karena ${M} dan ${Y} terpisah total, ${X} yang itu pasti bukan ${Y}. Maka "${SENT.O(X, Y)}" pasti benar.`;
+    if (px && py && px.f === 'O' && px.a === c.a && py.f === 'A' && py.a === c.b) return `Ada ${X} yang berada di luar ${M}. Karena seluruh ${Y} berada di dalam ${M}, ${X} yang di luar ${M} itu pasti bukan ${Y}. Maka "${SENT.O(X, Y)}" pasti benar.`;
+    if (px && py && px.f === 'A' && px.a === 1 && py.f === 'O' && py.a === 1) return `Ada ${M} yang bukan ${Y}. Karena semua ${M} adalah ${X}, ${M} yang itu juga ${X} sekaligus bukan ${Y}. Maka "${SENT.O(X, Y)}" pasti benar.`;
+    return `Pada diagram, bagian ${X} yang di luar ${Y} pasti berisi anggota. Maka "${SENT.O(X, Y)}" pasti benar.`;
   }
 
   // ---------- logika proposisi ----------
