@@ -1,0 +1,8 @@
+#!/bin/sh
+# Gabung generator dan salin file ke folder site/.
+# Minify opsional: butuh terser (npm i -g terser).
+set -e
+cd "$(dirname "$0")/.."
+cat src/gen-core.js src/gen-deret.js src/gen-analitis.js src/gen-logika.js src/gen-figural.js src/gen-numerik.js > site/gen.js
+cp src/app.js src/materi.js src/index.html src/sw.js src/manifest.webmanifest src/icon.svg site/
+if command -v terser >/dev/null; then for f in gen.js app.js materi.js; do terser site/$f -c -m -o site/$f; done; fi
