@@ -4,10 +4,9 @@ Ditulis 22 Desember 2026. Aturan umum ada di `CLAUDE.md`.
 
 ## Posisi
 
-- `main` (9ee9569) sudah tayang: desain Laut, akun multi-user, ruang ujian lama, nama kustom, skor dari try out.
-- Keempat fitur di branch ini **sudah jadi**: soal TWK/TKP, menu harian, ruang ujian 3D, papan peringkat. Belum digabung ke `main`.
-- Yang tersisa, keduanya butuh izin pemilik: migrasi `0002_papan.sql` ke D1 asli, lalu gabung ke `main`.
-- Ruang 3D baru diuji di Chromium komputer, belum di HP sungguhan. Pendaftaran di situs yang tayang juga belum pernah dicoba.
+- Keempat fitur (soal TWK/TKP, menu harian, ruang ujian 3D, papan peringkat) sudah digabung ke `main` dengan izin pemilik, 22 Desember 2026.
+- `0002_papan.sql` sudah diterapkan ke D1 asli lewat API. Catatan `d1_migrations` di sana **tidak ada**, jadi jangan jalankan `wrangler d1 migrations apply --remote` begitu saja: 0002 akan gagal karena kolomnya sudah ada. Migrasi berikutnya jalankan berkasnya saja: `npx wrangler d1 execute gaksiapcpns --remote --file server/migrations/NAMA.sql`.
+- Ruang 3D baru diuji di Chromium komputer, belum di HP sungguhan. Pendaftaran di situs yang tayang juga belum pernah diuji dari sini.
 
 Permintaan pemilik: "boleh yang no 1 dan no 3. sekalian pengen ganti/nambah visualisasi ruangan dong, yang lebih menarik tapi gak alay. terus biar compe ada leaderboard?"
 No 1 = perbanyak soal TWK dan TKP, no 3 = menu harian otomatis.
@@ -113,10 +112,9 @@ Pemilik suka konsep ruang ujian, menolak versi isometrik ("serem amat mukanya") 
 
 Migrasi `server/migrations/0002_papan.sql`: tambah kolom ke `akun`: `minggu`, `poin`, `to_skor`, `ikut_to`, `gaya`.
 
-- Terapkan ke D1 asli **sebelum** menggabungkan ke `main`, kalau tidak API-nya rusak: `npx wrangler d1 migrations apply gaksiapcpns --remote` (butuh login Cloudflare), atau lewat konektor Cloudflare.
-- Tabel awal dulu dibuat lewat API, jadi catatan `d1_migrations` belum ada di D1 asli. Perintah itu akan menjalankan 0001 lagi; aman karena semuanya `IF NOT EXISTS`.
+- Sudah diterapkan ke D1 asli, lihat "Posisi".
 - Tambah kolom saja, dengan nilai bawaan, supaya versi yang sedang tayang tetap jalan.
-- Ini mengubah database asli, jadi minta izin pemilik dulu.
+- Migrasi berikutnya juga mengubah database asli, jadi minta izin pemilik dulu.
 
 ## 5. Penutup
 
