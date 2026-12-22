@@ -119,95 +119,128 @@
     tkp: { title: 'Mini TO TKP', sub: '45 soal · 40 menit · skor 1 sampai 5', min: 40, build() { return take(bankWhere((q) => q.s === 'TKP'), 45).map((q) => q.id); } },
   };
 
+  // ---------- topik ----------
+  const { ik } = VIZ;
+  function subTopik(q) {
+    const t = q.tp || '';
+    if (q.s === 'TWK') return /Pancasila|konsensus/.test(t) ? 'Pancasila' : /UUD|Pasal|peraturan perundang/.test(t) ? 'UUD 1945' : /NKRI/.test(t) ? 'NKRI dan otonomi daerah' : /Integritas|Gratif|Konflik/.test(t) ? 'Integritas' : /Bela/.test(t) ? 'Bela negara' : /Nasional/.test(t) ? 'Nasionalisme' : /Bahasa/.test(t) ? 'Bahasa Indonesia' : 'Sejarah kebangsaan';
+    return /Pelayanan/.test(t) ? 'Pelayanan publik' : /Jejaring/.test(t) ? 'Jejaring kerja' : /Sosial/.test(t) ? 'Sosial budaya' : /Teknologi|TIK/.test(t) ? 'Teknologi informasi' : /Antirad/.test(t) ? 'Antiradikalisme' : 'Profesionalisme';
+  }
+  const topikOf = (q) => (q.j === 'SKB' ? q.s : q.s === 'TIU' ? CL[q.cl] || q.tp : subTopik(q));
+  // akurasi per subtopik TWK/TKP dihitung dari catatan jawaban per soal
+  function akSub(s, g) { let n = 0, c = 0; BANK.forEach((q) => { if (q.s === s && subTopik(q) === g) { const a = ST.ans[q.id]; if (a) { n += a.n; c += a.c; } } }); return n ? pct(c, n) : null; }
+  const akCat = (k) => { const s = ST.cat[k]; return s && s.n ? pct(s.c, s.n) : null; };
+
   // ---------- router ----------
   const routes = {};
+  const main = () => $('#main');
   function go(h) { if (location.hash === h) render(); else location.hash = h; }
-  window.addEventListener('hashchange', render);
-  function setNav(n) { $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.n === n)); }
+  const URUT = ['home', 'latihan', 'to', 'materi', 'progres'];
+  let lalu = 0;
   function render() {
     stopTimer();
-    const h = location.hash.replace(/^#\/?/, '');
-    const [r, ...args] = h.split('/');
+    const [r, ...args] = location.hash.replace(/^#\/?/, '').split('/');
     const fn = routes[r || 'home'] || routes.home;
-    window.scrollTo(0, 0);
-    fn(...args.map(decodeURIComponent));
+    const isi = () => { document.body.classList.remove('penuh'); $('#lapis').innerHTML = ''; window.scrollTo(0, 0); fn(...args.map(decodeURIComponent)); };
+    const kini = URUT.indexOf(r || 'home') < 0 ? 10 + args.length : URUT.indexOf(r || 'home') + args.length * 5;
+    document.documentElement.classList.toggle('mundur', kini < lalu); lalu = kini;
+    if (document.startViewTransition && !VIZ.diam() && !document.hidden) { const v = document.startViewTransition(isi); [v.ready, v.finished].forEach((p) => p.catch(() => {})); } else isi();
   }
-  const main = () => $('#main');
+  window.addEventListener('hashchange', render);
+  const MEREK = $('#atas').firstElementChild.outerHTML;
+  function kepala(tab, ke, label) {
+    $$('#nav a').forEach((a) => (a.dataset.n === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    $('#atas').firstElementChild.outerHTML = ke ? `<a class="merek" href="${ke}" style="gap:4px;margin-left:-6px">${ik('kiri')}${esc(label)}</a>` : MEREK;
+  }
+  function tulis(h) {
+    main().innerHTML = h;
+    $$('[data-go]').forEach((b) => b.onclick = () => go(b.dataset.go));
+    $$('[data-pr]').forEach((b) => b.onclick = () => startPractice(b.dataset.pr, +(b.dataset.jml || 15), 'belajar'));
+    VIZ.hidupkan(main());
+  }
+  const judul = (t, k) => `<div class="judul"><h2>${t}</h2>${k ? `<span class="redup kecil">${k}</span>` : ''}</div>`;
+  const tabel = (on, arr) => `<div class="tab">${arr.map(([id, l]) => `<button type="button" data-t="${esc(id)}" aria-pressed="${id === on}">${esc(l)}</button>`).join('')}</div>`;
+  const status = (t) => (t.pass ? `<span class="status lolos">${ik('cek')}Lolos</span>` : `<span class="status kurang">${ik('turun')}${kurang(t.sc).map(([k, d]) => k + ' kurang ' + d)[0] + (kurang(t.sc).length > 1 ? ', dll' : '')}</span>`);
+  const kurang = (sc) => ['TWK', 'TIU', 'TKP'].filter((k) => sc[k] < PASS[k]).map((k) => [k, PASS[k] - sc[k]]);
+
+  // lembar tanya pengganti confirm()
+  function lembar(isi) {
+    const el = $('#lapis'), dulu = document.activeElement;
+    el.innerHTML = `<div class="modal"><button type="button" class="tirai" data-v="" aria-label="Tutup"></button><div role="dialog" aria-modal="true">${isi}</div></div>`;
+    const f = el.querySelector('[role=dialog] button'); if (f) f.focus();
+    return new Promise((ok) => {
+      const tutup = (v) => { el.innerHTML = ''; el.onclick = el.onkeydown = null; if (dulu && dulu.isConnected) dulu.focus(); ok(v); };
+      el.onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) tutup(b.dataset.v); };
+      el.onkeydown = (e) => {
+        if (e.key === 'Escape') return tutup('');
+        if (e.key !== 'Tab') return;
+        const b = $$('[role=dialog] button', el), i = b.indexOf(document.activeElement);
+        if (e.shiftKey ? i <= 0 : i === b.length - 1) { e.preventDefault(); b[e.shiftKey ? b.length - 1 : 0].focus(); }
+      };
+    });
+  }
+  const tanya = (j, t, ya, tidak) => lembar(`<h2>${esc(j)}</h2><p class="redup">${esc(t)}</p><div class="tumpuk" style="gap:8px"><button type="button" class="btn utama" data-v="ya">${esc(ya)}</button><button type="button" class="btn" data-v="">${esc(tidak || 'Batal')}</button></div>`);
 
   // ---------- beranda ----------
   function projection() {
     const last = ST.tos.filter((t) => t.type === 'skd').slice(-1)[0];
-    if (last) return { src: 'TO terakhir', TWK: last.sc.TWK, TIU: last.sc.TIU, TKP: last.sc.TKP };
+    if (last) return { to: last, TWK: last.sc.TWK, TIU: last.sc.TIU, TKP: last.sc.TKP };
     const acc = (keys) => { let n = 0, c = 0; keys.forEach((k) => { const s = ST.cat[k]; if (s) { n += s.n; c += s.c; } }); return n >= 5 ? c / n : null; };
     const twk = acc(['TWK']), tiu = acc(Object.keys(ST.cat).filter((k) => k.startsWith('TIU:'))), tk = ST.cat.TKP;
-    return { src: 'perkiraan dari latihan', TWK: twk == null ? null : Math.round(twk * 150), TIU: tiu == null ? null : Math.round(tiu * 175), TKP: tk && tk.n >= 5 ? Math.round((tk.p / tk.n) * 45) : null };
+    return { TWK: twk == null ? null : Math.round(twk * 150), TIU: tiu == null ? null : Math.round(tiu * 175), TKP: tk && tk.n >= 5 ? Math.round((tk.p / tk.n) * 45) : null };
   }
-  function tiuRadar() {
-    return VIZ.radar(['deret', 'logika', 'analitis', 'figural', 'numerik', 'verbal', 'induktif'].map((c) => {
-      const s = ST.cat['TIU:' + c]; return { l: { deret: 'Deret', logika: 'Logika', analitis: 'Posisi', figural: 'Figural', numerik: 'Numerik', verbal: 'Verbal', induktif: 'Induktif' }[c], v: s && s.n ? pct(s.c, s.n) : 0, n: s ? s.n : 0 };
-    }));
-  }
+  const RADAR = [['verbal', 'Verbal'], ['numerik', 'Numerik'], ['deret', 'Deret'], ['logika', 'Logika'], ['analitis', 'Posisi'], ['figural', 'Figural']];
+  const tiuRadar = () => VIZ.radar(RADAR.map(([c, l]) => { const s = ST.cat['TIU:' + c]; return { l, v: s && s.n ? pct(s.c, s.n) : 0, n: s ? s.n : 0 }; }));
+  const GBR = {
+    deret: '<svg viewBox="0 0 120 52" height="52" aria-hidden="true"><path d="M12 26Q28 4 44 26M44 26Q60 4 76 26M76 26Q92 4 108 26" fill="none" stroke="var(--aksi)" stroke-width="2.5"/><g fill="var(--tinta)"><circle cx="12" cy="34" r="6"/><circle cx="44" cy="34" r="6"/><circle cx="76" cy="34" r="6"/></g><circle cx="108" cy="34" r="6" fill="none" stroke="var(--tinta)" stroke-width="2.5"/></svg>',
+    logika: '<svg viewBox="0 0 84 52" height="52" aria-hidden="true"><path d="M42 9A21 21 0 0 1 42 43A21 21 0 0 1 42 9" fill="var(--aksi)"/><g fill="none" stroke="var(--tinta)" stroke-width="2.5"><circle cx="30" cy="26" r="21"/><circle cx="54" cy="26" r="21"/></g></svg>',
+    analitis: '<svg viewBox="0 0 110 52" height="52" aria-hidden="true"><g fill="none" stroke="var(--tinta)" stroke-width="2.5"><rect x="2" y="12" width="28" height="28"/><rect x="76" y="12" width="28" height="28"/><path d="M83 19l14 14M97 19L83 33"/></g><rect x="38" y="11" width="30" height="30" fill="var(--aksi)"/><path d="M45 26l6 6 10-12" fill="none" stroke="var(--di-aksi)" stroke-width="3"/></svg>',
+    figural: '<svg viewBox="0 0 110 52" height="52" aria-hidden="true"><g stroke="var(--tinta)" stroke-width="2.5" fill="none"><rect x="2" y="6" width="40" height="40"/><rect x="58" y="6" width="40" height="40"/></g><path d="M10 38V14l22 24z" fill="var(--tinta)"/><path d="M66 14h24L66 38z" fill="var(--aksi)"/></svg>',
+  };
+  const NAMA = { deret: 'Deret angka', logika: 'Silogisme, logika', analitis: 'Posisi orang', figural: 'Figural' };
   routes.home = function () {
-    setNav('home');
-    const tot = Object.values(ST.cat).reduce((a, s) => a + s.n, 0);
-    const wq = Object.keys(ST.wrong).length;
-    const P = projection();
-    const total = P.TWK != null && P.TIU != null && P.TKP != null ? P.TWK + P.TIU + P.TKP : null;
-    const lulus = total != null && P.TWK >= PASS.TWK && P.TIU >= PASS.TIU && P.TKP >= PASS.TKP;
-    const weak = WEAK.map((c) => ({ c, s: ST.cat['TIU:' + c] || { n: 0, c: 0, t: 0 } })).sort((a, b) => (a.s.n >= 5 ? a.s.c / a.s.n : 0.4) - (b.s.n >= 5 ? b.s.c / b.s.n : 0.4));
-    const tos = ST.tos.filter((x) => x.type === 'skd').slice(-10);
-    const hr = new Date().getHours();
-    const salam = hr < 11 ? 'Selamat pagi' : hr < 15 ? 'Selamat siang' : hr < 19 ? 'Selamat sore' : 'Selamat malam';
-    let html = `<section class="hero"><div class="hero-in"><div><p class="eyebrow">${salam}, pejuang NIP</p><h1>${total == null ? 'Yuk mulai latihan pertamamu' : lulus ? 'Skor kamu sudah di atas ambang' : 'Sedikit lagi tembus ambang'}</h1>
-      <p class="hsub">${total == null ? 'Kerjakan latihan atau TO untuk melihat perkiraan skormu.' : `Perkiraan skor SKD <b data-count="${total}">${total}</b> / 550 · ${esc(P.src)}`}</p>
-      <div class="hbtns">${SES && !SES.done ? `<button class="btn light" data-go="#/sesi">Lanjutkan ${esc(SES.title)}</button>` : `<button class="btn light" data-quick="${weak[0].c}">Latihan ${esc(CL[weak[0].c])}</button>`}<button class="btn glass" data-go="#/to">Try out</button></div></div>
-      <div class="hstat"><div><b data-count="${tot}">${tot}</b><span>soal</span></div><div><b>${streak()}</b><span>hari beruntun</span></div><div><b>${wq}</b><span>perlu diulang</span></div></div></div></section>
-      <section class="panel"><div class="ph"><h2>Kesiapan SKD</h2><span class="chip sm">${esc(P.src)}</span></div><div class="rings">
-        ${VIZ.ring({ val: P.TWK, max: 150, pass: PASS.TWK, color: 'var(--twk)', label: 'TWK', sub: P.TWK == null ? 'belum ada data' : P.TWK >= PASS.TWK ? 'aman, ambang 65' : 'kurang ' + (PASS.TWK - P.TWK) })}
-        ${VIZ.ring({ val: P.TIU, max: 175, pass: PASS.TIU, color: 'var(--tiu)', label: 'TIU', sub: P.TIU == null ? 'belum ada data' : P.TIU >= PASS.TIU ? 'aman, ambang 80' : 'kurang ' + (PASS.TIU - P.TIU) })}
-        ${VIZ.ring({ val: P.TKP, max: 225, pass: PASS.TKP, color: 'var(--tkp)', label: 'TKP', sub: P.TKP == null ? 'belum ada data' : P.TKP >= PASS.TKP ? 'aman, ambang 166' : 'kurang ' + (PASS.TKP - P.TKP) })}
-      </div><p class="small muted">Garis kecil di cincin = ambang batas. Perkiraan latihan memakai akurasi kamu, bukan nilai resmi.</p></section>
-      <section class="panel"><div class="ph"><h2>Peta kemampuan TIU</h2><a class="small" href="#/progres">Detail</a></div>${tiuRadar()}</section>
-      <section class="panel"><div class="ph"><h2>Fokus latihan</h2></div><div class="weak">` +
-      weak.map(({ c, s }, i) => `<button class="wk" data-quick="${c}" style="--i:${i}"><span class="wi">${ICON[c] || ''}</span><span class="wt"><b>${esc(CL[c])}</b><em>${s.n ? pct(s.c, s.n) + '% benar · ' + s.n + ' soal · ' + Math.round(s.t / s.n) + ' dtk/soal' : 'Belum ada data'}</em><i class="bar"><i style="width:${s.n ? pct(s.c, s.n) : 0}%"></i></i></span><span class="go">›</span></button>`).join('') +
-      `</div>${wq ? `<button class="btn block" data-go="#/review">Ulangi ${wq} soal yang salah</button>` : ''}</section>`;
-    if (tos.length) html += `<section class="panel"><div class="ph"><h2>Riwayat TO SKD</h2></div>${VIZ.toChart(tos)}${VIZ.subBars(tos[tos.length - 1].sc)}<p class="small muted">Titik hijau lolos ketiga ambang. Batang: TO terakhir, garis merah = ambang.</p></section>`;
-    html += `<section class="panel"><div class="ph"><h2>Konsistensi 12 minggu</h2></div>${VIZ.heat(ST.days)}</section>`;
-    main().innerHTML = html;
-    bindCommon(); VIZ.hydrate(main());
+    kepala('home');
+    const P = projection(), wq = Object.keys(ST.wrong).filter((id) => getQ(id)).length, ada = ['TWK', 'TIU', 'TKP'].filter((k) => P[k] != null);
+    const kr = ada.length ? kurang(Object.fromEntries(['TWK', 'TIU', 'TKP'].map((k) => [k, P[k] == null ? 999 : P[k]]))) : [];
+    const j = new Date().getHours(), salam = j < 11 ? 'Pagi' : j < 15 ? 'Siang' : j < 19 ? 'Sore' : 'Malam', st = streak();
+    const [k0, d0] = kr[0] || [], n0 = Math.ceil(d0 / 5);
+    const h1 = !ada.length ? 'Yuk mulai latihan pertamamu.' : !kr.length ? (P.to ? 'Lolos semua ambang. Jaga terus.' : 'Latihanmu sudah di atas ambang.') : kr.length > 1 ? `${kr.map((x) => x[0]).join(' dan ')} masih di bawah ambang.` : k0 === 'TKP' ? `TKP kurang ${d0} poin lagi, terus lolos.` : `Kurang ${n0 === 1 ? 'satu' : n0} soal ${k0} lagi, terus lolos.`;
+    const S = SES && !SES.done ? SES : null, nj = S ? Object.keys(S.a).length : 0;
+    const tgl = P.to && new Date(P.to.ts).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
+    tulis(`<section class="tumpuk" style="gap:18px"><div class="tumpuk" style="gap:8px"><p class="redup" style="font-weight:600">${salam}, calon Prakom BPS${st > 1 ? `. ${st} hari beruntun` : ''}</p><h1>${h1}</h1></div>
+      ${S ? `<div class="form" style="display:flex;align-items:center;gap:14px;padding:14px"><span class="teks" style="flex:1;min-width:0"><b style="font-size:17px">${esc(S.title)}</b><span class="redup kecil">${nj} dari ${S.ids.length} soal${S.kind === 'to' ? ', sisa ' + fmtTime(remaining()) : ''}</span><span class="rel" style="margin-top:8px"><i style="width:${pct(nj, S.ids.length)}%"></i></span></span><button type="button" class="btn utama" data-go="#/sesi">Lanjutkan</button></div>` : !ada.length ? `<button type="button" class="btn utama" data-pr="tiu:deret">Coba 15 soal deret angka</button>` : ''}</section>
+      <section class="pita"><div class="judul" style="margin-bottom:18px"><h2>${P.to ? 'Try out terakhir' : 'Perkiraan dari latihan'}</h2>${tgl ? `<span style="color:var(--di-pita2)">${tgl}</span>` : ''}</div>
+      <div class="tiga">${VIZ.gauge('TWK', P.TWK, 150, 65)}${VIZ.gauge('TIU', P.TIU, 175, 80)}${VIZ.gauge('TKP', P.TKP, 225, 166)}</div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:22px">${ada.length === 3 ? `<p style="display:flex;align-items:baseline;gap:8px"><span class="ang" style="font-size:40px" data-naik="${P.TWK + P.TIU + P.TKP}">${P.TWK + P.TIU + P.TKP}</span><span style="color:var(--di-pita2)">total dari 550</span></p>` : '<p style="color:var(--di-pita2);flex:1">Skor muncul setelah 5 soal per bagian atau satu try out.</p>'}
+      ${P.to ? '<button type="button" class="btn putih" id="bh">Buka hasil</button>' : '<button type="button" class="btn putih" data-go="#/to">Mulai try out</button>'}</div></section>
+      <div class="dua"><section>${judul('Area lemah', 'akurasi semua latihan')}<div class="form lemah">${WEAK.map((c) => { const a = akCat('TIU:' + c); return `<button type="button" data-pr="tiu:${c}">${GBR[c]}<span><span class="ang">${a == null ? '–' : a + '%'}</span><b style="display:block;margin-top:4px">${NAMA[c]}</b></span></button>`; }).join('')}</div></section>
+      <section>${judul('Lanjut ke mana?')}<div class="form">${[['#/review', 'ulang', 'Ulangi soal salah', 'Keluar setelah benar dua kali', wq], ['#/to', 'jam', 'Try out baru', 'SKD 110 soal, SKB 100 soal', ''], ['#/bank', 'cari', 'Jelajah bank soal', 'Cari berdasarkan kata atau bagian', BANK.length]].map(([h, i, a, b, n]) => `<a class="baris" href="${h}">${ik(i)}<span class="teks"><b>${a}</b><span class="redup kecil">${b}</span></span>${n === '' ? '' : `<span class="ang" style="font-size:26px">${n}</span>`}</a>`).join('')}</div></section></div>`);
+    if ($('#bh')) $('#bh').onclick = () => openHistory(ST.tos.indexOf(P.to));
   };
-  const ICON = {
-    deret: '<svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/></svg>',
-    logika: '<svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>',
-    analitis: '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="4" height="6" rx="1"/><rect x="10" y="9" width="4" height="6" rx="1"/><rect x="17" y="9" width="4" height="6" rx="1"/><path d="M5 6h14"/></svg>',
-    figural: '<svg viewBox="0 0 24 24"><path d="M12 3l8 14H4z"/><circle cx="12" cy="13" r="2"/></svg>',
-  };
+
   // ---------- latihan ----------
+  const KHUSUS = [['Posisi dan urutan', 'an', [['kursi', 'Duduk sebaris'], ['bundar', 'Meja bundar'], ['jadwal', 'Jadwal hari'], ['antre', 'Antrean'], ['peringkat', 'Peringkat nilai'], ['lantai', 'Lantai gedung']]], ['Deret', 'dr', [['bertingkat', 'Selisih bertingkat'], ['kaliTambah', 'Kali lalu tambah'], ['bergantian', 'Operasi bergantian'], ['selangSeling', 'Selang-seling'], ['fibonacci', 'Fibonacci'], ['kuadrat', 'Kuadrat'], ['prima', 'Selisih prima'], ['bertingkat3', 'Bertingkat tiga'], ['', 'Deret huruf']]], ['Logika', 'lg', [['silogisme', 'Silogisme'], ['proposisi', 'Implikasi dan negasi'], ['kuantor', 'Negasi semua, sebagian']]]];
   routes.latihan = function () {
-    setNav('latihan');
-    const cnt = (f) => bankWhere(f).length;
-    const tiuRows = Object.keys(CL).map((c) => {
-      const nb = cnt((q) => q.s === 'TIU' && q.cl === c);
-      const g = !!GEN_FOR[c];
-      return `<button class="card" data-pr="tiu:${c}"><b>${esc(CL[c])}</b><span>${nb} soal bank${g ? ' + soal otomatis tanpa batas' : ''}</span>${statLine('TIU:' + c)}</button>`;
-    }).join('');
-    const skbSubs = [...new Set(bankWhere((q) => q.j === 'SKB').map((q) => q.s))];
-    main().innerHTML = `<h1>Latihan per topik</h1>
-      <div class="opts"><label>Jumlah soal <select id="pn"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></label>
-      <label>Mode <select id="pm"><option value="belajar">Belajar (pembahasan langsung)</option><option value="kuis">Kuis berwaktu (pembahasan di akhir)</option></select></label></div>
-      <h2>TIU</h2><div class="grid2">${tiuRows}</div>
-      <h3>Latihan khusus posisi & urutan</h3><div class="chips">${[['kursi', 'Duduk sebaris'], ['bundar', 'Meja bundar'], ['jadwal', 'Jadwal hari'], ['antre', 'Antrean'], ['peringkat', 'Peringkat nilai'], ['lantai', 'Lantai gedung']].map(([k, n]) => `<button class="chip" data-pr="an:${k}">${n}</button>`).join('')}</div>
-      <h3>Latihan khusus deret</h3><div class="chips">${[['bertingkat', 'Selisih bertingkat'], ['kaliTambah', 'Kali lalu tambah'], ['bergantian', 'Operasi bergantian'], ['selangSeling', 'Selang-seling'], ['fibonacci', 'Fibonacci'], ['kuadrat', 'Kuadrat'], ['prima', 'Selisih prima'], ['bertingkat3', 'Bertingkat tiga']].map(([k, n]) => `<button class="chip" data-pr="dr:${k}">${n}</button>`).join('')}<button class="chip" data-pr="hr">Deret huruf</button></div>
-      <h3>Latihan khusus logika</h3><div class="chips"><button class="chip" data-pr="lg:silogisme">Silogisme</button><button class="chip" data-pr="lg:proposisi">Implikasi & negasi</button><button class="chip" data-pr="lg:kuantor">Negasi semua/sebagian</button></div>
-      <h2>TWK dan TKP</h2><div class="grid2">
-        <button class="card" data-pr="sub:TWK"><b>TWK</b><span>${cnt((q) => q.s === 'TWK')} soal</span>${statLine('TWK')}</button>
-        <button class="card" data-pr="sub:TKP"><b>TKP</b><span>${cnt((q) => q.s === 'TKP')} soal, skor 1–5</span>${statLine('TKP')}</button></div>
-      <h2>SKB Pranata Komputer</h2><div class="grid2">${skbSubs.map((s) => `<button class="card" data-pr="skb:${esc(s)}"><b>${esc(s)}</b><span>${cnt((q) => q.s === s)} soal</span>${statLine('SKB:' + s)}</button>`).join('')}</div>
-      <p><button class="btn" data-go="#/bank">Jelajah semua soal bank</button></p>`;
-    bindCommon();
-    $$('[data-pr]').forEach((b) => b.onclick = () => startPractice(b.dataset.pr, +$('#pn').value, $('#pm').value));
+    kepala('latihan');
+    const L0 = Object.assign({ bag: 'TIU', mode: 'belajar', n: 15 }, ST.set.lat), hit = (f) => bankWhere(f).length;
+    let T = [];
+    if (L0.bag === 'TIU') T = Object.keys(CL).map((c) => { const n = hit((q) => q.s === 'TIU' && q.cl === c); return ['tiu:' + c, CL[c], !GEN_FOR[c] ? n + ' soal' : n ? n + ' di bank, sisanya otomatis' : 'dibuat otomatis', akCat('TIU:' + c)]; });
+    else if (L0.bag === 'SKB') T = [...new Set(bankWhere((q) => q.j === 'SKB').map((q) => q.s))].map((s) => ['skb:' + s, s, hit((q) => q.j === 'SKB' && q.s === s) + ' soal', akCat('SKB:' + s)]);
+    else T = [...new Set(bankWhere((q) => q.s === L0.bag).map(subTopik))].map((g) => [`grp:${L0.bag}|${g}`, g, hit((q) => q.s === L0.bag && subTopik(q) === g) + ' soal', akSub(L0.bag, g)]);
+    T.sort((a, b) => (a[3] == null ? 999 : a[3]) - (b[3] == null ? 999 : b[3]));
+    const baris = ([p, t, n, a]) => `<button type="button" class="baris topik" data-p="${esc(p)}"><span class="teks"><b>${esc(t)}</b><span class="redup kecil">${n}</span></span>${a == null ? '<span class="redup kecil">belum dikerjakan</span>' : `<span class="ang">${a}%</span>`}<span class="rel"><i style="width:${a || 0}%"></i></span></button>`;
+    tulis(`<h1>Mau latihan apa?</h1>${tabel(L0.bag, [['TIU', 'TIU'], ['TWK', 'TWK'], ['TKP', 'TKP'], ['SKB', 'SKB Prakom']])}
+      <div class="dua"><section>${judul('Topik', L0.bag === 'TKP' ? 'persen jawaban bernilai 5' : 'akurasi, terlemah di atas')}<div class="form">${T.map(baris).join('')}</div>
+      ${L0.bag === 'TWK' || L0.bag === 'TKP' ? `<button type="button" class="btn lebar" data-p="sub:${L0.bag}" style="margin-top:10px">Campur semua topik ${L0.bag}</button>` : ''}</section>
+      <section class="tumpuk" style="gap:24px"><div>${judul('Mode')}<div class="mode">${[['belajar', 'Belajar', 'Pembahasan langsung muncul'], ['kuis', 'Kuis', 'Pakai waktu, dibahas di akhir']].map(([id, l, k]) => `<button type="button" class="opsi" data-m="${id}" aria-pressed="${L0.mode === id}"><span class="bul"></span><span><b style="display:block">${l}</b><span class="kecil redup">${k}</span></span></button>`).join('')}</div></div>
+      <div>${judul('Jumlah soal')}<div class="empat">${[10, 15, 20, 30].map((n) => `<button type="button" class="tombol-n" data-n="${n}" aria-pressed="${L0.n === n}"><span class="ang">${n}</span></button>`).join('')}</div></div>
+      ${L0.bag === 'TIU' ? KHUSUS.map(([j, k, a]) => `<div>${judul(j + ' tertentu')}<div class="chips">${a.map(([x, l]) => `<button type="button" data-p="${x ? k + ':' + x : 'hr'}">${l}</button>`).join('')}</div></div>`).join('') : ''}</section></div>`);
+    const set = (o) => { ST.set.lat = Object.assign(L0, o); save(); };
+    $$('[data-t]').forEach((b) => b.onclick = () => { set({ bag: b.dataset.t }); routes.latihan(); });
+    $$('[data-m]').forEach((b) => b.onclick = () => { set({ mode: b.dataset.m }); $$('[data-m]').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
+    $$('.tombol-n').forEach((b) => b.onclick = () => { set({ n: +b.dataset.n }); $$('.tombol-n').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
+    $$('[data-p]').forEach((b) => b.onclick = () => startPractice(b.dataset.p, L0.n, L0.mode));
   };
-  function statLine(k) { const s = ST.cat[k]; if (!s || !s.n) return '<em>belum dikerjakan</em>'; return `<em>${k === 'TKP' ? 'rata-rata skor ' + (s.p / s.n).toFixed(1) : pct(s.c, s.n) + '% benar'} · ${s.n} soal · ${Math.round(s.t / s.n)} dtk/soal</em>`; }
   function startPractice(pr, n, mode) {
     const [kind, arg] = pr.split(':');
     let ids = [], title = '';
@@ -222,27 +255,30 @@
     else if (kind === 'hr') { title = 'Latihan deret huruf'; for (let i = 0; i < n; i++) ids.push(freshGen('huruf')); }
     else if (kind === 'lg') { title = 'Latihan logika'; for (let i = 0; i < n; i++) ids.push(freshGen(arg)); }
     else if (kind === 'sub') { title = 'Latihan ' + arg; ids = take(bankWhere((q) => q.s === arg), n).map((q) => q.id); }
-    else if (kind === 'skb') { title = 'SKB · ' + arg; ids = take(bankWhere((q) => q.s === arg), n).map((q) => q.id); }
+    else if (kind === 'grp') { const [s, g] = arg.split('|'); title = 'Latihan ' + g; ids = take(bankWhere((q) => q.s === s && subTopik(q) === g), n).map((q) => q.id); }
+    else if (kind === 'skb') { title = 'SKB, ' + arg; ids = take(bankWhere((q) => q.s === arg), n).map((q) => q.id); }
     ids = ids.filter(Boolean);
     if (!ids.length) return toast('Soal untuk topik ini belum ada.');
     newSession({ kind: 'latihan', title, ids, mode, min: mode === 'kuis' ? Math.ceil(ids.length * 1) : 0 });
   }
 
   // ---------- sesi (latihan, review, TO) ----------
-  function newSession(o) {
-    if (SES && !SES.done && SES.kind === 'to' && !confirm('Try out yang sedang berjalan akan dibatalkan. Lanjut?')) return;
+  async function newSession(o) {
+    if (SES && !SES.done && SES.kind === 'to' && !(await tanya('Batalkan try out yang berjalan?', `${SES.title} belum selesai dan jawabannya akan hilang.`, 'Batalkan dan lanjut', 'Kembali'))) return;
     SES = { kind: o.kind, type: o.type || null, title: o.title, ids: o.ids, i: 0, a: {}, rg: {}, t: {}, mode: o.mode || 'belajar', start: Date.now(), dur: o.min ? o.min * 60000 : 0, rec: {}, done: false };
     saveSes(); save();
     go('#/sesi');
   }
-  let TIMER = null, qStart = 0;
+  let TIMER = null, qStart = 0, SARING = 'semua', FHASIL = 'semua';
   function stopTimer() { if (TIMER) clearInterval(TIMER); TIMER = null; flushTime(); }
   function flushTime() { if (SES && !SES.done && qStart) { const k = SES.i; SES.t[k] = (SES.t[k] || 0) + (Date.now() - qStart) / 1000; qStart = Date.now(); saveSes(); } }
-  routes.sesi = function () {
-    setNav(SES && SES.kind === 'to' ? 'to' : 'latihan');
+  const ujian = () => SES.kind === 'to' || SES.mode === 'kuis';
+  routes.sesi = function (n) {
+    kepala(SES && SES.kind === 'to' ? 'to' : 'latihan');
     if (!SES) return go('#/');
-    if (SES.done) return showResult();
-    qStart = Date.now();
+    if (SES.done) return n ? showReview(+n - 1) : showResult();
+    document.body.classList.add('penuh');
+    qStart = Date.now(); SARING = 'semua';
     drawQ();
     TIMER = setInterval(tick, 1000); tick();
   };
@@ -252,69 +288,107 @@
     const el = $('#clock');
     if (SES.dur) {
       const r = remaining();
-      if (el) { el.textContent = fmtTime(r); el.classList.toggle('warn', r < 300); }
+      if (el) { el.textContent = fmtTime(r); el.classList.toggle('mepet', r < 300); }
       if (r <= 0) { toast('Waktu habis.'); finish(); }
-    } else if (el) el.textContent = fmtTime((Date.now() - SES.start) / 1000);
-    const qt = $('#qtime'); if (qt) qt.textContent = Math.round((SES.t[SES.i] || 0) + (Date.now() - qStart) / 1000) + ' dtk';
+    } else if (el) el.textContent = fmtTime((SES.t[SES.i] || 0) + (Date.now() - qStart) / 1000);
   }
   function sectionOf(q) { return q.j === 'SKB' ? 'SKB' : q.s; }
+  // kelompok berurutan (SKD: TWK, TIU, TKP). Kalau bagian tercampur, jadikan satu.
+  function kelompok() {
+    const g = []; SES.ids.forEach((id) => { const q = getQ(id), s = q ? sectionOf(q) : '-'; if (g.length && g[g.length - 1][0] === s) g[g.length - 1][1]++; else g.push([s, 1]); });
+    return g.length > 4 ? [['Semua soal', SES.ids.length]] : g;
+  }
+  function opsiHtml(q, ans, buka, mati) {
+    const tkp = q.s === 'TKP', nl = (k) => (q.sc ? q.sc[k] : k === q.k ? 5 : 1);
+    const kls = (k) => (!buka ? '' : tkp ? (nl(k) === 5 ? ' benar' : k === ans && nl(k) <= 3 ? ' salah' : '') : k === q.k ? ' benar' : k === ans ? ' salah' : '');
+    if (q.ofig) return `<div class="opsi-gbr">${q.o.map((o, k) => `<button type="button" class="opt${kls(k)}" data-k="${k}" aria-label="Pilihan ${L[k]}" aria-pressed="${!buka && ans === k}"${mati ? ' disabled' : ''}>${o}<span>${L[k]}</span></button>`).join('')}</div>`;
+    return `<div class="form">${q.o.map((o, k) => `<button type="button" class="opsi opt${kls(k)}" data-k="${k}" aria-pressed="${!buka && ans === k}"${mati ? ' disabled' : ''}><span class="bul">${L[k]}</span><span class="ot">${optHtml(q, k)}${buka && k === ans ? '<b class="kecil" style="display:block">Pilihanmu</b>' : ''}</span>${buka && tkp ? `<span class="nilai" aria-label="nilai ${nl(k)}">${nl(k)}</span>` : ''}</button>`).join('')}</div>`;
+  }
+  function pasangGambar(root, q, buka) {
+    VIZ.hidupkan(root);
+    if (!q.ofig) return;
+    const kiri = $$('.tanya .frow svg.fg', root).filter((s) => !s.querySelector('.qm')).map((s) => s.outerHTML), el = $('.banding', root);
+    const isi = () => VIZ.banding(el.lastElementChild, kiri.length ? kiri : q.o, q.o, buka && /seri|jumlah/.test(q.tp) ? kiri.concat(q.o[q.k]) : null, buka ? q.k : 0);
+    if (el.open) isi(); else el.ontoggle = isi;
+  }
+  const bandingHtml = (q, buka) => (q.ofig ? `<details class="banding"${buka ? ' open' : ''}><summary>Bandingkan gambar berdampingan</summary><div></div></details>` : '');
   function drawQ() {
-    const i = SES.i, id = SES.ids[i], q = getQ(id);
-    if (!q) { SES.ids.splice(i, 1); saveSes(); return drawQ(); }
-    const cat = SES.kind === 'to' || SES.mode === 'kuis';
-    const ans = SES.a[i];
-    const revealed = !cat && ans != null;
-    const opts = q.o.map((o, k) => {
-      let cls = 'opt' + (q.ofig ? ' fig' : '');
-      if (ans === k) cls += ' sel';
-      if (revealed) { if (q.s === 'TKP') cls += ' tkp s' + (q.sc ? q.sc[k] : k === q.k ? 5 : 1); else if (k === q.k) cls += ' right'; else if (k === ans) cls += ' wrong'; }
-      return `<button class="${cls}" data-k="${k}"${revealed ? ' disabled' : ''}><span class="lt">${L[k]}</span><span class="ot">${optHtml(q, k)}</span>${revealed && q.s === 'TKP' ? `<span class="sc">${q.sc ? q.sc[k] : ''}</span>` : ''}</button>`;
-    }).join('');
-    const nav = SES.ids.map((x, k) => `<button class="nb${k === i ? ' cur' : ''}${SES.a[k] != null ? ' done' : ''}${SES.rg[k] ? ' rg' : ''}" data-j="${k}">${k + 1}</button>`).join('');
-    const sec = sectionOf(q);
-    main().innerHTML = `<div class="qbar"><span class="ttl">${esc(SES.title)}</span><span id="clock" class="clock"></span><button class="btn sm" id="bnav">Nomor</button></div>
-      <div class="prog"><i style="width:${pct(Object.keys(SES.a).length, SES.ids.length)}%"></i></div>
-      <div id="navp" class="navp${$('#navp.on') ? ' on' : ''}">${nav}<p class="small muted">Hijau: sudah dijawab · Kuning: ragu-ragu</p></div>
-      <article class="qcard"><div class="qmeta"><span class="tag s-${esc(sec)}">${esc(sec)}</span><span>Soal ${i + 1} dari ${SES.ids.length}</span>${cat ? '' : `<span class="muted">${esc(q.tp || '')}</span>`}<span id="qtime" class="muted"></span>${q.own || q.gen ? '<span class="tag own" title="Soal ini tidak berasal dari bank soal yang kamu kirim">Soal tambahan</span>' : ''}</div>
-      <div class="qtext">${txt(q, 'q')}</div><div class="opts-list${q.ofig ? ' figs' : ''}">${opts}</div>
-      ${revealed ? explain(q, ans) : ''}</article>
-      <div class="qfoot"><button class="btn" id="prev"${i ? '' : ' disabled'}>‹ Sebelumnya</button>${cat ? `<button class="btn ${SES.rg[i] ? 'rgon' : ''}" id="rg">Ragu-ragu</button>` : ''}
-      ${i < SES.ids.length - 1 ? '<button class="btn pri" id="next">Berikutnya ›</button>' : '<button class="btn pri" id="fin">Selesai</button>'}</div>
-      ${cat ? '<p class="center"><button class="btn sm ghost" id="fin2">Selesai dan nilai</button></p>' : ''}`;
-    $$('.opt').forEach((b) => b.onclick = () => choose(+b.dataset.k));
-    $$('.nb').forEach((b) => b.onclick = () => moveTo(+b.dataset.j));
-    $('#bnav').onclick = () => $('#navp').classList.toggle('on');
-    $('#prev').onclick = () => moveTo(i - 1);
-    if ($('#next')) $('#next').onclick = () => moveTo(i + 1);
-    if ($('#fin')) $('#fin').onclick = () => askFinish();
-    if ($('#fin2')) $('#fin2').onclick = () => askFinish();
-    if ($('#rg')) $('#rg').onclick = () => { SES.rg[i] = !SES.rg[i]; saveSes(); drawQ(); };
-    VIZ.hydrate(main());
+    const i = SES.i, q = getQ(SES.ids[i]);
+    if (!q) { SES.ids.splice(i, 1); if (!SES.ids.length) { SES = null; saveSes(); return go('#/'); } SES.i = Math.min(i, SES.ids.length - 1); saveSes(); return drawQ(); }
+    if (ujian()) drawUjian(i, q); else drawBelajar(i, q);
     tick();
+  }
+  function drawUjian(i, q) {
+    const G = kelompok(), n = SES.ids.length; let awal = 0; const mulai = G.map((g) => { const a = awal; awal += g[1]; return a; });
+    tulis(`<div class="ujian"><header class="kepala"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="display:flex;align-items:baseline;gap:10px"><span class="ang jam" id="clock" role="timer"></span><span class="redup kecil">sisa waktu</span></div><button type="button" class="btn" id="fin" style="min-height:44px;padding:6px 14px">Selesai</button></div>
+      <button type="button" id="strip" aria-label="Buka daftar nomor soal" style="display:block;width:100%;min-height:44px"><span class="tanda">${SES.ids.map((_, k) => `<i${mulai.indexOf(k) > 0 ? ' data-s' : ''}></i>`).join('')}</span><span class="redup" style="display:flex;gap:5px;font-size:13px;font-weight:600;margin-top:3px">${G.map((g) => `<span style="flex:${g[1]}">${g[0]}</span>`).join('')}</span></button></header>
+      <div class="soal"><div style="display:flex;align-items:baseline;gap:10px"><span class="ang" style="font-size:38px">${i + 1}</span><span class="redup" style="font-weight:600">${esc(sectionOf(q))}, ${esc(topikOf(q))}</span></div><div class="tanya">${txt(q, 'q')}</div>${opsiHtml(q, SES.a[i], false)}${bandingHtml(q)}</div>
+      <div class="bawah"><button type="button" class="btn hanya-hp" id="nomor" aria-label="Daftar nomor soal">${ik('grid')}</button><button type="button" class="btn" id="prev"${i ? '' : ' disabled'} aria-label="Soal sebelumnya">${ik('kiri')}</button><button type="button" class="btn ragu" id="rg" aria-pressed="${!!SES.rg[i]}">Ragu-ragu</button>${i < n - 1 ? `<button type="button" class="btn utama" id="next">Lanjut${ik('kanan')}</button>` : '<button type="button" class="btn utama" id="next" data-akhir>Selesai</button>'}</div>
+      <button type="button" class="tirai hanya-hp" id="tirai" hidden aria-label="Tutup daftar nomor"></button>
+      <aside class="lembar" aria-label="Daftar nomor soal"><div class="tumpuk" style="padding:14px 16px 10px"><div style="display:flex;align-items:center;justify-content:space-between;min-height:44px"><h2>Nomor soal</h2><button type="button" class="ikon hanya-hp" id="tutup" aria-label="Tutup">${ik('silang')}</button></div><div class="tab" id="saring"></div></div><div class="lembar-isi">${G.map((g, x) => `<section><h3 style="margin-bottom:8px">${g[0]}</h3><div class="no-grid">${Array.from({ length: g[1] }, (_, k) => `<button type="button" class="no" data-j="${mulai[x] + k}">${mulai[x] + k + 1}</button>`).join('')}</div></section>`).join('')}</div><div class="kecil ket-no"><span><i></i>Dijawab</span><span><i class="r"></i>Ragu-ragu</span><span><i class="k"></i>Belum</span></div></aside></div>`);
+    const buka = (on) => { $('.lembar').dataset.buka = on ? 1 : 0; $('#tirai').hidden = !on; if (on) { const c = $('.no.kini'); if (c) c.scrollIntoView({ block: 'center' }); } };
+    $$('.opt').forEach((b) => b.onclick = () => choose(+b.dataset.k));
+    $$('.no').forEach((b) => b.onclick = () => moveTo(+b.dataset.j));
+    $('#strip').onclick = $('#nomor').onclick = () => buka(true);
+    $('#tutup').onclick = $('#tirai').onclick = () => buka(false);
+    $('#prev').onclick = () => moveTo(i - 1);
+    $('#next').onclick = () => (i < n - 1 ? moveTo(i + 1) : askFinish());
+    $('#fin').onclick = askFinish;
+    $('#rg').onclick = () => { SES.rg[i] = !SES.rg[i]; saveSes(); segarkan(); };
+    pasangGambar(main(), q, false); segarkan();
+    const c = $('.no.kini'); if (c && matchMedia('(min-width:900px)').matches) { const p = $('.lembar-isi'); p.scrollTop = c.offsetTop - p.offsetTop - p.clientHeight / 2; }
+  }
+  // perbarui tanda tanpa menggambar ulang, supaya posisi gulir tidak lompat
+  function segarkan() {
+    const i = SES.i, kls = (k) => (SES.rg[k] ? ' r' : SES.a[k] != null ? ' d' : '') + (k === i ? ' kini' : '');
+    $$('.tanda i').forEach((e, k) => { e.className = kls(k) + (e.dataset.s != null ? ' s' : ''); });
+    $$('.ujian .opt').forEach((b) => b.setAttribute('aria-pressed', SES.a[i] === +b.dataset.k));
+    $('#rg').setAttribute('aria-pressed', !!SES.rg[i]);
+    const ada = { semua: () => true, ragu: (k) => SES.rg[k], kosong: (k) => SES.a[k] == null };
+    $$('.no').forEach((b) => { const k = +b.dataset.j; b.className = 'no' + kls(k); b.setAttribute('aria-label', `Soal ${k + 1}, ${SES.rg[k] ? 'ragu-ragu' : SES.a[k] != null ? 'sudah dijawab' : 'belum dijawab'}`); b.style.setProperty('display', ada[SARING](k) ? '' : 'none', 'important'); });
+    $$('.lembar-isi section').forEach((s) => { s.hidden = !$$('.no', s).some((b) => b.style.display !== 'none'); });
+    const N = (f) => SES.ids.filter((_, k) => ada[f](k)).length;
+    $('#saring').innerHTML = [['semua', 'Semua'], ['ragu', 'Ragu-ragu'], ['kosong', 'Kosong']].map(([f, l]) => `<button type="button" data-f="${f}" aria-pressed="${f === SARING}">${l} ${N(f)}</button>`).join('');
+    $$('#saring button').forEach((b) => b.onclick = () => { SARING = b.dataset.f; segarkan(); });
+  }
+  function drawBelajar(i, q) {
+    const ans = SES.a[i], buka = ans != null, n = SES.ids.length;
+    tulis(`<div class="belajar"><header class="atas"><button type="button" class="ikon" id="keluar" aria-label="Simpan dan keluar">${ik('silang')}</button><span class="rel" style="flex:1;height:10px"><i style="width:${pct(Object.keys(SES.a).length, n)}%;animation:none"></i></span><button type="button" class="btn" id="nomor" style="min-height:44px;padding:4px 12px;font-variant-numeric:tabular-nums" aria-label="Soal ${i + 1} dari ${n}, buka daftar nomor">${i + 1}/${n}</button></header>
+      <div class="badan"><p class="redup" style="font-weight:600;display:flex;justify-content:space-between;gap:12px"><span>${esc(sectionOf(q))}, ${esc(q.tp || topikOf(q))}</span>${buka ? '' : '<span id="clock" style="font-variant-numeric:tabular-nums"></span>'}</p><div data-tp="${esc(q.tp || '')}" class="tumpuk" style="gap:18px"><div class="tanya">${txt(q, 'q')}</div>${opsiHtml(q, ans, buka, buka)}${buka ? '' : bandingHtml(q)}${buka ? explain(q, ans) : ''}</div></div>
+      <div class="kaki"><div><button type="button" class="btn" id="prev" aria-label="Soal sebelumnya"${i ? '' : ' disabled'}>${ik('kiri')}</button><button type="button" class="btn${buka ? ' utama' : ''}" id="next" style="flex:1">${i < n - 1 ? (buka ? 'Soal berikutnya' : 'Lewati') : 'Selesai'}</button></div></div></div>`);
+    $$('.opt').forEach((b) => b.onclick = () => choose(+b.dataset.k));
+    $('#keluar').onclick = () => { flushTime(); go(SES.kind === 'review' ? '#/review' : '#/'); };
+    $('#prev').onclick = () => moveTo(i - 1);
+    $('#next').onclick = () => (i < n - 1 ? moveTo(i + 1) : askFinish());
+    $('#nomor').onclick = async () => {
+      const v = await lembar(`<h2>Nomor soal</h2><div class="no-grid">${SES.ids.map((id, k) => { const o = getQ(id), c = SES.a[k]; return `<button type="button" class="no${c != null ? ' d' : ''}${k === i ? ' kini' : ''}" data-v="${k}"${c != null && o && !isOk(o, c) && pts(o, c) <= 3 ? ' style="background:var(--merah)!important;border-color:var(--merah)!important"' : ''}>${k + 1}</button>`; }).join('')}</div><p class="kecil redup">Hijau benar, merah salah.</p><button type="button" class="btn" data-v="selesai">Selesaikan latihan</button>`);
+      if (v === 'selesai') askFinish(); else if (v !== '') moveTo(+v);
+    };
+    pasangGambar(main(), q, buka);
   }
   function moveTo(j) { if (j < 0 || j >= SES.ids.length) return; flushTime(); SES.i = j; saveSes(); drawQ(); window.scrollTo(0, 0); }
   function choose(k) {
     const i = SES.i, q = getQ(SES.ids[i]);
-    const cat = SES.kind === 'to' || SES.mode === 'kuis';
-    if (!cat && SES.a[i] != null) return;
-    SES.a[i] = k;
-    if (!cat) { flushTime(); record(q, k, SES.t[i]); SES.rec[i] = 1; save(); }
-    saveSes(); drawQ();
-    if (!cat) { const ex = $('.expl'); if (ex) ex.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    if (ujian()) { SES.a[i] = k; saveSes(); return segarkan(); }
+    if (SES.a[i] != null) return;
+    SES.a[i] = k; flushTime(); record(q, k, SES.t[i]); SES.rec[i] = 1; save(); saveSes(); drawQ();
+    const v = $('.vonis'); if (v) v.scrollIntoView({ behavior: VIZ.diam() ? 'auto' : 'smooth', block: 'center' });
   }
   function explain(q, ans) {
-    const ok = isOk(q, ans);
-    let head;
-    if (ans == null || ans < 0) head = `<div class="verdict no">Tidak dijawab.${q.s === 'TKP' ? ' Opsi bernilai 5: ' + L[q.sc ? q.sc.indexOf(5) : q.k] : ' Jawaban: ' + L[q.k]}</div>`;
-    else if (q.s === 'TKP') head = `<div class="verdict ${pts(q, ans) >= 4 ? 'ok' : 'no'}">Skor pilihanmu: ${pts(q, ans)} dari 5${q.est ? ' <small>(skor opsi selain jawaban terbaik adalah perkiraan)</small>' : ''}</div>`;
-    else head = `<div class="verdict ${ok ? 'ok' : 'no'}">${ok ? 'Benar' : 'Belum tepat. Jawaban: ' + L[q.k]}</div>`;
-    const src = q.gen ? '<p class="small muted">Soal dibuat otomatis oleh aplikasi ini (bukan dari bank soal kamu). Kunci dihitung oleh program.</p>' : q.own ? '<p class="small muted">Soal tambahan yang ditulis untuk latihan ini, bukan dari bank soal kamu.</p>' : `<p class="small muted">Sumber: ${esc(q.src)}${q.url ? ` · <a href="${esc(q.url)}" target="_blank" rel="noopener">tautan</a>` : ''}</p>`;
-    return `<div class="expl">${head}<h4>Pembahasan</h4><div class="etext">${txt(q, 'e')}</div>${src}${q.s === 'TIU' && q.cl ? `<p><a href="#/materi/${q.cl}">Buka materi ${esc(CL[q.cl] || '')}</a></p>` : ''}</div>`;
+    const kunci = L[q.s === 'TKP' && q.sc ? q.sc.indexOf(5) : q.k], salah = q.s === 'TKP' ? pts(q, ans) <= 3 : !isOk(q, ans);
+    const v = ans == null ? [`Tidak dijawab, ${q.s === 'TKP' ? 'nilai 5 ada di' : 'kuncinya'} ${kunci}`, ''] : q.s === 'TKP' ? [`Nilaimu ${pts(q, ans)} dari 5`, pts(q, ans) === 5 ? 'Ini jawaban terbaik.' : `Jawaban terbaik ${kunci}.`] : isOk(q, ans) ? ['Benar', 'Cocokkan caramu dengan pembahasan ini.'] : [`Belum tepat, jawabannya ${kunci}`, ''];
+    if (ans != null && salah && !SES.done) v[1] = (v[1] + ' Soal ini masuk antrean soal salah.').trim();
+    const src = q.gen ? 'Soal dibuat otomatis oleh aplikasi, kuncinya dihitung program.' : q.own ? 'Soal tambahan untuk latihan ini, bukan dari bank soal kamu.' : `Sumber: ${esc(q.src)}${q.url ? `, <a href="${esc(q.url)}" target="_blank" rel="noopener" style="text-decoration:underline">buka tautan</a>` : ''}`;
+    return `<div class="vonis"><h2 style="color:var(--${ans == null ? 'tinta' : salah ? 'merah' : 'hijau'})">${v[0]}</h2>${v[1] ? `<p class="redup" style="margin-top:4px">${v[1]}</p>` : ''}</div>${bandingHtml(q, true)}<div class="bahas"><div class="etext">${txt(q, 'e')}</div>${q.s === 'TKP' && q.est ? '<p class="kecil redup">Nilai opsi selain yang terbaik adalah perkiraan.</p>' : ''}<p class="kecil redup">${src}</p>${q.s === 'TIU' && CL[q.cl] ? `<a class="btn" href="#/materi/${q.cl}">Buka materi ${esc(CL[q.cl])}</a>` : ''}</div>`;
   }
-  function askFinish() {
-    const empty = SES.ids.length - Object.keys(SES.a).length;
-    const rg = Object.values(SES.rg).filter(Boolean).length;
-    if ((SES.kind === 'to' || SES.mode === 'kuis') && !confirm(`Selesaikan sekarang?${empty ? '\n' + empty + ' soal belum dijawab.' : ''}${rg ? '\n' + rg + ' soal ditandai ragu-ragu.' : ''}`)) return;
+  async function askFinish() {
+    const n = SES.ids.length, jw = Object.keys(SES.a).length, rg = Object.values(SES.rg).filter(Boolean).length, S = SES;
+    if (ujian() || jw < n) {
+      const v = await lembar(`<h2>Selesaikan sekarang?</h2><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${[[jw, 'dijawab'], [rg, 'ragu-ragu'], [n - jw, 'kosong']].map(([a, b]) => `<p><span class="ang" style="display:block;font-size:38px">${a}</span><span class="kecil redup">${b}</span></p>`).join('')}</div>${jw < n && ujian() ? '<p class="redup">Tidak ada nilai minus. Isi dulu yang kosong, siapa tahu benar.</p>' : ''}<div class="tumpuk" style="gap:8px">${jw < n ? '<button type="button" class="btn utama" data-v="isi">Isi yang kosong</button><button type="button" class="btn" data-v="ya">Selesaikan</button>' : '<button type="button" class="btn utama" data-v="ya">Selesaikan</button><button type="button" class="btn" data-v="">Kembali ke soal</button>'}</div>`);
+      if (SES !== S || S.done) return;
+      if (v === 'isi') return moveTo(S.ids.findIndex((_, k) => S.a[k] == null));
+      if (v !== 'ya') return;
+    }
     finish();
   }
   function finish() {
@@ -332,86 +406,79 @@
     if (SES.kind === 'to') {
       const sc = { TWK: per.TWK, TIU: per.TIU, TKP: per.TKP, SKB: per.SKB, total: per.TWK + per.TIU + per.TKP };
       const pass = SES.type === 'skd' ? sc.TWK >= PASS.TWK && sc.TIU >= PASS.TIU && sc.TKP >= PASS.TKP : null;
-      ST.tos.push({ ts: SES.start, type: SES.type, title: SES.title, sc, pass, dur: Math.round((SES.end - SES.start) / 1000), n: SES.ids.length, right, items: SES.ids.map((id, i) => [id, SES.a[i] == null ? -1 : SES.a[i], Math.round(SES.t[i] || 0)]) });
+      ST.tos.push({ ts: SES.start, type: SES.type, title: SES.title, sc, pass, dur: Math.round((SES.end - SES.start) / 1000), n: SES.ids.length, right, rg: Object.keys(SES.rg).filter((i) => SES.rg[i]).map(Number), items: SES.ids.map((id, i) => [id, SES.a[i] == null ? -1 : SES.a[i], Math.round(SES.t[i] || 0)]) });
       if (ST.tos.length > 40) ST.tos.shift();
     }
-    save(); saveSes();
+    save(); saveSes(); FHASIL = 'semua';
     go('#/sesi');
   }
+
+  // ---------- hasil ----------
+  const stat = (i) => { const q = getQ(SES.ids[i]), c = SES.a[i]; return c == null || !q ? 'em' : q.s === 'TKP' ? (pts(q, c) >= 4 ? 'ok' : 'no') : isOk(q, c) ? 'ok' : 'no'; };
+  const FC = { semua: () => true, salah: (i) => stat(i) === 'no', kosong: (i) => stat(i) === 'em', ragu: (i) => SES.rg[i] };
   function showResult() {
-    const R = SES.res;
-    const secs = Object.keys(R.cnt).filter((s) => R.cnt[s]);
-    let head = '';
-    const nAns = Object.keys(SES.a).length, nOk = Object.values(R.right).reduce((a, b) => a + b, 0), nTot = SES.ids.length;
-    if (SES.kind === 'to' && SES.type === 'skd') {
-      const tot = R.per.TWK + R.per.TIU + R.per.TKP;
-      const pass = R.per.TWK >= PASS.TWK && R.per.TIU >= PASS.TIU && R.per.TKP >= PASS.TKP;
-      head = `<section class="hero res ${pass ? 'pass' : 'fail'}"><p class="eyebrow">${pass ? 'Lolos ambang batas' : 'Belum lolos ambang batas'}</p><div class="bigscore"><b data-count="${tot}">${tot}</b><span>/ 550</span></div><p class="hsub">Durasi ${fmtTime((SES.end - SES.start) / 1000)} · ${nAns} dari ${nTot} soal dijawab</p></section>
-        <section class="panel"><div class="rings">` + ['TWK', 'TIU', 'TKP'].map((k) => VIZ.ring({ val: R.per[k], max: MAXS[k], pass: PASS[k], color: VIZ.COL[k], label: k, sub: R.per[k] >= PASS[k] ? 'lolos (ambang ' + PASS[k] + ')' : 'kurang ' + (PASS[k] - R.per[k]) })).join('') + `</div>
-        <div class="tgrid">${['TWK', 'TIU', 'TKP'].map((k) => `<div><b>${k}</b><span>${k === 'TKP' ? 'rata-rata ' + (R.per[k] / Math.max(1, R.cnt[k])).toFixed(2) : R.right[k] + '/' + R.cnt[k] + ' benar'}</span><span>${Math.round(R.tsec[k] / Math.max(1, R.cnt[k]))} dtk/soal</span></div>`).join('')}</div></section>`;
+    const R = SES.res, n = SES.ids.length, semua = SES.ids.map((_, i) => i), secs = Object.keys(R.cnt).filter((s) => R.cnt[s]), skd = SES.kind === 'to' && SES.type === 'skd';
+    const c = { ok: 0, no: 0, em: 0 }; semua.forEach((i) => c[stat(i)]++);
+    const detik = (s) => Math.round(R.tsec[s] / Math.max(1, R.cnt[s])) + ' dtk/soal', lama = fmtTime((SES.end - SES.start) / 1000);
+    let atas;
+    if (skd) {
+      const kr = kurang(R.per), tot = R.per.TWK + R.per.TIU + R.per.TKP, aman = ['TWK', 'TIU', 'TKP'].filter((k) => R.per[k] >= PASS[k]);
+      const tipis = ['TWK', 'TIU', 'TKP'].map((k) => [k, R.per[k] - PASS[k]]).sort((a, b) => a[1] - b[1])[0];
+      atas = `<div style="display:flex;flex-wrap:wrap;gap:8px 40px;align-items:flex-end;margin-bottom:26px"><div style="display:flex;align-items:flex-end;gap:12px"><h1 class="ang besar" data-naik="${tot}">${tot}</h1><span style="color:var(--di-pita2);padding-bottom:4px">dari 550</span></div><div style="flex:1 1 280px;padding-top:14px"><h2 style="font-size:26px">${kr.length ? 'Belum lolos, ' + kr.map(([k, d]) => k + ' kurang ' + d).join(', ') + '.' : 'Lolos semua ambang.'}</h2><p style="color:var(--di-pita2);margin-top:4px">${kr.length ? (kr.length === 1 && kr[0][0] !== 'TKP' ? `Itu setara ${Math.ceil(kr[0][1] / 5)} soal benar lagi. ` : '') + (aman.length ? aman.join(' dan ') + ' sudah aman.' : 'Mulai dari topik terlemah di bawah.') : `Paling tipis ${tipis[0]}, lebih ${tipis[1]} poin.`}</p></div></div><div class="tiga">${VIZ.gauge('TWK', R.per.TWK, 150, 65)}${VIZ.gauge('TIU', R.per.TIU, 175, 80)}${VIZ.gauge('TKP', R.per.TKP, 225, 166)}</div>`;
     } else {
-      const secs2 = secs.filter((x) => x !== 'TKP');
-      const wrong = SES.ids.filter((id, i) => { const q = getQ(id); return q && q.s !== 'TKP' && SES.a[i] != null && !isOk(q, SES.a[i]); }).length;
-      const empty = nTot - nAns;
-      const nonTkp = secs2.reduce((a, k) => a + R.cnt[k], 0);
-      head = `<section class="hero res"><p class="eyebrow">${esc(SES.title)}</p><div class="resrow">${nonTkp ? VIZ.donut([{ v: nOk - (R.right.TKP || 0), c: 'ok' }, { v: wrong, c: 'no' }, { v: empty, c: 'em' }], pct(nOk - (R.right.TKP || 0), nonTkp) + '%', 'benar') : ''}<div><p class="hsub">Durasi ${fmtTime((SES.end - SES.start) / 1000)}</p>` +
-        secs.map((k) => `<p class="hsub"><b>${k}</b>: ${k === 'TKP' ? 'skor ' + R.per[k] + ' dari ' + R.cnt[k] * 5 : R.right[k] + ' benar dari ' + R.cnt[k]}${k === 'SKB' ? ' · nilai ' + R.per[k] : ''} · ${Math.round(R.tsec[k] / Math.max(1, R.cnt[k]))} dtk/soal</p>`).join('') + '</div></div></section>';
+      const tkp = secs.length === 1 && secs[0] === 'TKP', skb = secs.length === 1 && secs[0] === 'SKB' && SES.kind === 'to', [a, b] = tkp ? [R.per.TKP, R.cnt.TKP * 5] : skb ? [R.per.SKB, R.cnt.SKB * 5] : [c.ok, n], p = pct(a, b);
+      atas = `<p style="color:var(--di-pita2);font-weight:600;margin-bottom:14px">${esc(SES.title)}</p><div style="display:flex;flex-wrap:wrap;gap:8px 40px;align-items:flex-end"><div style="display:flex;align-items:flex-end;gap:12px"><h1 class="ang besar" data-naik="${a}">${a}</h1><span style="color:var(--di-pita2);padding-bottom:4px">dari ${b}</span></div><div style="flex:1 1 240px;padding-top:14px"><h2 style="font-size:24px">${tkp ? `Rata-rata ${(a / R.cnt.TKP).toFixed(1).replace('.', ',')} per soal.` : `${p}% ${skb ? 'dari nilai maksimal' : 'benar'}.`}</h2><p style="color:var(--di-pita2);margin-top:4px">${c.no} salah, ${c.em} kosong, selesai dalam ${lama}.</p></div></div>`;
     }
-    const strip = VIZ.qstrip(SES.ids.map((id, i) => { const q = getQ(id); const c = SES.a[i]; return { t: Math.round(SES.t[i] || 0), st: c == null ? 'em' : !q ? 'em' : q.s === 'TKP' ? (pts(q, c) >= 4 ? 'ok' : 'no') : isOk(q, c) ? 'ok' : 'no' }; }));
-    head += `<section class="panel"><div class="ph"><h2>Peta jawaban</h2></div>${strip}</section>`;
-    // rincian per topik
-    const by = {};
-    SES.ids.forEach((id, i) => { const q = getQ(id); if (!q) return; const k = catKey(q); const b = by[k] || (by[k] = { n: 0, c: 0 }); b.n++; if (SES.a[i] != null && isOk(q, SES.a[i])) b.c++; });
-    const topics = Object.entries(by).sort((a, b) => a[1].c / a[1].n - b[1].c / b[1].n).map(([k, b]) => `<li><span>${esc(catLabel(k))}</span><i class="bar"><i style="width:${pct(b.c, b.n)}%"></i></i><em>${b.c}/${b.n}${k === 'TKP' ? ' skor 5' : ''}</em></li>`).join('');
-    const list = SES.ids.map((id, i) => {
-      const q = getQ(id); if (!q) return '';
-      const c = SES.a[i]; const st = c == null ? 'kosong' : q.s === 'TKP' ? 'skor ' + pts(q, c) : isOk(q, c) ? 'benar' : 'salah';
-      const cls = c == null ? 'em' : q.s === 'TKP' ? (pts(q, c) >= 4 ? 'ok' : 'no') : isOk(q, c) ? 'ok' : 'no';
-      return `<button class="rv ${cls}${SES.rg[i] ? ' rg' : ''}" data-r="${i}"><b>${i + 1}</b><span>${esc(sectionOf(q))} · ${esc(q.tp || '')}</span><em>${st}</em></button>`;
-    }).join('');
-    main().innerHTML = `${head}
-      <section class="panel"><div class="ph"><h2>Per topik</h2><span class="small muted">terlemah di atas</span></div><ul class="tlist">${topics}</ul></section>
-      <h2>Pembahasan</h2><div class="chips"><button class="chip on" data-f="all">Semua</button><button class="chip" data-f="no">Salah</button><button class="chip" data-f="em">Kosong</button><button class="chip" data-f="rg">Ragu-ragu</button></div>
-      <div class="rvlist">${list}</div><div id="rvbox"></div>
-      <div class="row"><button class="btn pri" data-go="#/">Ke beranda</button><button class="btn" id="again">Ulangi dengan soal baru</button></div>`;
-    bindCommon();
-    $$('[data-f]').forEach((b) => b.onclick = () => { $$('[data-f]').forEach((x) => x.classList.toggle('on', x === b)); const f = b.dataset.f; $$('.rv').forEach((r) => r.style.display = f === 'all' || r.classList.contains(f) ? '' : 'none'); });
-    $$('.rv, .qs').forEach((b) => b.onclick = () => showReview(+b.dataset.r));
-    VIZ.hydrate(main());
-    $('#again').onclick = () => {
-      if (SES.kind === 'to') return startTO(SES.type);
-      if (SES.kind === 'review') return go('#/review');
-      go('#/latihan');
+    const by = {}; semua.forEach((i) => { const q = getQ(SES.ids[i]); if (!q) return; const k = topikOf(q), b = by[k] || (by[k] = { s: sectionOf(q), n: 0, c: 0, p: 0 }); b.n++; b.p += pts(q, SES.a[i]); if (SES.a[i] != null && isOk(q, SES.a[i])) b.c++; });
+    const rasio = (b) => (b.s === 'TKP' ? b.p / (b.n * 5) : b.c / b.n), tp = Object.entries(by).sort((a, b) => rasio(a[1]) - rasio(b[1])), wq = Object.keys(ST.wrong).length;
+    tulis(`<section class="pita">${atas}</section><div class="deret-tombol">${wq ? '<button type="button" class="btn utama" data-go="#/review">Ulangi soal salah</button>' : ''}<button type="button" class="btn" id="lagi">${SES.kind === 'to' ? 'Try out lagi' : 'Latihan lagi'}</button></div>
+      <div class="dua"><div class="tumpuk jauh"><section>${judul('Peta jawaban', skd || SES.dur ? lama + (SES.dur ? ' dari ' + Math.round(SES.dur / 60000) + ' menit' : '') : '')}${VIZ.peta(semua.map((i) => ({ st: stat(i), t: Math.round(SES.t[i] || 0) })), kelompok().map(([s, j]) => [s, j, R.cnt[s] ? detik(s) : '']))}</section>
+      <section>${judul('Skor per topik', 'terlemah di atas')}<ol class="form" style="padding:4px 14px">${tp.map(([k, b]) => `<li class="topik" style="padding:11px 0"><span><b>${esc(k)}</b> <span class="redup kecil">${b.s}</span></span><span class="ang" style="font-size:21px">${b.s === 'TKP' ? (b.p / b.n).toFixed(1).replace('.', ',') : b.c + '/' + b.n}</span><span class="rel"><i style="width:${Math.round(rasio(b) * 100)}%"></i></span></li>`).join('')}</ol>${R.cnt.TKP ? '<p class="kecil redup" style="margin-top:10px">TKP ditulis sebagai rata-rata nilai, maksimal 5. Ambangnya setara 3,7. Nilai di bawah 4 masuk filter Salah.</p>' : ''}</section></div>
+      <section style="min-width:0">${judul('Pembahasan')}<div id="daftar"></div></section></div>`);
+    if (SES.kind === 'to') kepala('to', '#/to', 'Semua try out'); 
+    let penuh = false;
+    const daftar = () => {
+      const I = semua.filter(FC[FHASIL]);
+      $('#daftar').innerHTML = `<div style="margin-bottom:12px">${tabel(FHASIL, [['semua', 'Semua'], ['salah', 'Salah'], ['kosong', 'Kosong'], ['ragu', 'Ragu-ragu']].map(([f, l]) => [f, l + ' ' + semua.filter(FC[f]).length]))}</div>` + (I.length ? `<div class="form">${(penuh ? I : I.slice(0, 10)).map((i) => {
+        const q = getQ(SES.ids[i]), a = SES.a[i], s = stat(i); if (!q) return '';
+        const ket = a == null ? 'Kosong, ' + (q.s === 'TKP' ? 'nilai 5 di ' + L[q.sc ? q.sc.indexOf(5) : q.k] : 'kunci ' + L[q.k]) : q.s === 'TKP' ? `Nilai ${pts(q, a)} dari 5` : s === 'ok' ? 'Jawaban ' + L[a] : `Kamu ${L[a]}, kunci ${L[q.k]}`;
+        return `<a class="baris" href="#/sesi/${i + 1}"><span class="ang" style="min-width:38px;font-size:23px">${i + 1}</span><span class="teks"><b>${esc(topikOf(q))}</b><span class="redup kecil">${ket}, ${Math.round(SES.t[i] || 0)} detik</span></span>${SES.rg[i] ? '<span class="status kurang">Ragu</span>' : ''}<span role="img" aria-label="${{ ok: 'Benar', no: 'Salah', em: 'Kosong' }[s]}" style="display:flex;color:var(--${{ ok: 'hijau', no: 'merah', em: 'redup' }[s]})">${ik({ ok: 'cek', no: 'silang', em: 'kosong' }[s], 'stroke-width:3.5')}</span></a>`;
+      }).join('')}</div>${!penuh && I.length > 10 ? `<button type="button" class="btn lebar" id="buka" style="margin-top:10px">Tampilkan ${I.length} soal</button>` : ''}` : `<div class="form kosongan"><p>${{ salah: 'Tidak ada yang salah.', kosong: 'Tidak ada yang kosong.', ragu: 'Tidak ada yang ditandai ragu-ragu.' }[FHASIL] || 'Belum ada soal.'}</p></div>`);
+      $$('#daftar [data-t]').forEach((b) => b.onclick = () => { FHASIL = b.dataset.t; penuh = false; daftar(); });
+      if ($('#buka')) $('#buka').onclick = () => { penuh = true; daftar(); };
     };
+    daftar();
+    $$('.peta .kena').forEach((b) => b.onclick = () => go('#/sesi/' + (+b.dataset.r + 1)));
+    $('#lagi').onclick = () => (SES.kind === 'to' && PACK[SES.type] ? startTO(SES.type) : go(SES.kind === 'review' ? '#/review' : '#/latihan'));
   }
   function showReview(i) {
-    const q = getQ(SES.ids[i]); const c = SES.a[i];
-    const opts = q.o.map((o, k) => `<div class="opt ro${q.ofig ? ' fig' : ''}${q.s === 'TKP' ? ' tkp s' + (q.sc ? q.sc[k] : '') : k === q.k ? ' right' : k === c ? ' wrong' : ''}${k === c ? ' sel' : ''}"><span class="lt">${L[k]}</span><span class="ot">${optHtml(q, k)}</span>${q.s === 'TKP' ? `<span class="sc">${q.sc ? q.sc[k] : ''}</span>` : ''}</div>`).join('');
-    const box = $('#rvbox');
-    box.innerHTML = `<article class="qcard"><div class="qmeta"><span class="tag s-${esc(sectionOf(q))}">${esc(sectionOf(q))}</span><span>Soal ${i + 1}</span><span class="muted">${esc(q.tp || '')}</span><span class="muted">${Math.round(SES.t[i] || 0)} dtk</span></div><div class="qtext">${txt(q, 'q')}</div><div class="opts-list${q.ofig ? ' figs' : ''}">${opts}</div>${explain(q, c == null ? null : c)}<button class="btn sm" id="rvclose">Tutup</button></article>`;
-    VIZ.hydrate(box);
-    box.scrollIntoView({ behavior: 'smooth' });
-    $('#rvclose').onclick = () => { box.innerHTML = ''; };
+    const q = getQ(SES.ids[i]); if (!q) return go('#/sesi');
+    let I = SES.ids.map((_, k) => k).filter(FC[FHASIL]); if (!I.includes(i)) { FHASIL = 'semua'; I = SES.ids.map((_, k) => k); }
+    const p = I.indexOf(i), a = SES.a[i] == null ? null : SES.a[i];
+    document.body.classList.add('penuh');
+    tulis(`<div class="belajar"><header class="atas"><a class="merek" href="#/sesi" style="gap:4px">${ik('kiri')}Hasil</a><span class="redup" style="font-weight:600">Soal ${i + 1}, ${Math.round(SES.t[i] || 0)} detik</span></header><div class="badan"><p class="redup" style="font-weight:600">${esc(sectionOf(q))}, ${esc(q.tp || topikOf(q))}</p><div data-tp="${esc(q.tp || '')}" class="tumpuk" style="gap:18px"><div class="tanya">${txt(q, 'q')}</div>${opsiHtml(q, a, true, true)}${explain(q, a)}</div></div><div class="kaki"><div><button type="button" class="btn" id="prev"${p ? '' : ' disabled'} aria-label="Pembahasan sebelumnya">${ik('kiri')}</button><button type="button" class="btn utama" id="next">${p < I.length - 1 ? 'Pembahasan berikutnya' : 'Kembali ke hasil'}</button></div></div></div>`);
+    pasangGambar(main(), q, true);
+    $('#prev').onclick = () => go('#/sesi/' + (I[p - 1] + 1));
+    $('#next').onclick = () => go(p < I.length - 1 ? '#/sesi/' + (I[p + 1] + 1) : '#/sesi');
   }
 
   // ---------- try out ----------
   routes.to = function () {
-    setNav('to');
-    const hist = ST.tos.slice().reverse().slice(0, 15).map((t, i) => `<tr><td>${new Date(t.ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</td><td>${esc(t.title)}</td><td>${t.type === 'skd' ? `${t.sc.TWK}/${t.sc.TIU}/${t.sc.TKP} = <b>${t.sc.total}</b>` : t.type === 'skb' ? `<b>${t.sc.SKB}</b> / ${t.n * 5}` : t.type === 'tkp' ? `<b>${t.sc.TKP}</b>` : `<b>${(t.right.TIU || 0) + (t.right.TWK || 0)}</b> benar dari ${t.n}`}</td><td>${t.pass === true ? '<span class="okt">lolos</span>' : t.pass === false ? '<span class="not">belum</span>' : ''}</td><td><button class="btn sm" data-ht="${ST.tos.length - 1 - i}">Bahas</button></td></tr>`).join('');
-    main().innerHTML = `<h1>Try out</h1><p class="small muted">Tampilan dan aturan meniru CAT: waktu berjalan terus, soal bisa dilompati, ada tanda ragu-ragu, pembahasan muncul setelah selesai. TWK dan TIU bernilai 5 untuk jawaban benar. TKP bernilai 1 sampai 5. Ambang SKD 2026: TWK 65, TIU 80, TKP 166 (KepmenPANRB 674/2026, cek ulang di pengumuman resmi).</p>
-      ${SES && !SES.done && SES.kind === 'to' ? `<div class="note">TO "${esc(SES.title)}" masih berjalan. <button class="btn sm pri" data-go="#/sesi">Lanjutkan</button></div>` : ''}
-      <div class="grid2">${Object.entries(PACK).map(([k, p]) => `<button class="card" data-to="${k}"><b>${esc(p.title)}</b><span>${esc(p.sub)}</span></button>`).join('')}</div>
-      <p class="small muted">Catatan: bank TWK berisi 48 soal dan TKP 55 soal, jadi TO berikutnya akan memakai sebagian soal yang sama. TIU selalu segar karena sebagian dibuat otomatis.</p>
-      ${hist ? `<h2>Riwayat</h2><div class="tblw"><table><thead><tr><th>Tanggal</th><th>Paket</th><th>Skor</th><th></th><th></th></tr></thead><tbody>${hist}</tbody></table></div>` : ''}`;
-    bindCommon();
+    kepala('to');
+    const paket = (k, soal, sub, u) => `<section class="${u ? 'pita' : 'form'}" style="${u ? '' : 'padding:22px 18px'}"><h2>${k === 'skd' ? 'Try out SKD' : 'Try out SKB'}</h2><div style="display:flex;gap:28px;margin:14px 0 12px"><p><span class="ang" style="display:block;font-size:60px">${soal}</span>soal</p><p><span class="ang" style="display:block;font-size:60px">${PACK[k].min}</span>menit</p></div><p style="margin-bottom:18px;color:var(--${u ? 'di-pita2' : 'redup'})">${sub}</p><button type="button" class="btn ${u ? 'putih' : 'utama'} lebar" style="max-width:420px" data-to="${k}">Mulai ${k.toUpperCase()}</button></section>`;
+    const hist = ST.tos.map((t, i) => [t, i]).reverse().slice(0, 15), jalan = SES && !SES.done && SES.kind === 'to';
+    tulis(`<h1>Simulasi CAT, waktunya beneran jalan.</h1>${jalan ? `<div class="form" style="display:flex;align-items:center;gap:14px;padding:14px"><span class="teks" style="flex:1"><b>${esc(SES.title)}</b><span class="redup kecil">masih berjalan, sisa ${fmtTime(remaining())}</span></span><button type="button" class="btn utama" data-go="#/sesi">Lanjutkan</button></div>` : ''}
+      <div class="dua" style="gap:16px">${paket('skd', 110, 'TWK 30, TIU 35, TKP 45. Ambang 65, 80, dan 166.', 1)}${paket('skb', 100, 'Pranata Komputer: jaringan, data, keamanan, RPL, SPBE.')}</div>
+      <div class="dua"><section>${judul('Waktu mepet? Ambil yang mini')}<div class="form">${[['lemah', 'TO fokus area lemah', 30], ['tiu', 'Mini TO TIU', 35], ['twk', 'Mini TO TWK', 30], ['tkp', 'Mini TO TKP', 45]].map(([k, l, n]) => `<button type="button" class="baris" data-to="${k}"><b style="flex:1">${l}</b><span class="redup kecil">${n} soal, ${PACK[k].min} menit</span>${ik('kanan')}</button>`).join('')}</div>
+      <p class="kecil redup" style="margin-top:12px">TWK dan TIU bernilai 5 kalau benar, TKP 1 sampai 5, tanpa nilai minus. Ambang mengikuti KepmenPANRB 674/2026, cek lagi di pengumuman resmi. Bank TWK berisi ${bankWhere((q) => q.s === 'TWK').length} soal dan TKP ${bankWhere((q) => q.s === 'TKP').length} soal, jadi sebagian akan muncul lagi.</p></section>
+      <section>${judul('Riwayat', hist.length ? 'TWK, TIU, TKP' : '')}${hist.length ? `<div class="form">${hist.map(([t, i]) => { const sk = t.type === 'skd' ? t.sc.total : t.type === 'skb' ? t.sc.SKB : t.type === 'tkp' ? t.sc.TKP : (t.right.TIU || 0) + (t.right.TWK || 0); return `<button type="button" class="baris" data-ht="${i}"><span class="ang" style="font-size:27px;min-width:56px">${sk}</span><span class="teks"><b>${new Date(t.ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</b><span class="redup kecil">${t.type === 'skd' ? `${t.sc.TWK}, ${t.sc.TIU}, ${t.sc.TKP}` : esc(t.title) + (t.type === 'skb' ? ', dari ' + t.n * 5 : t.type === 'tkp' ? '' : ', benar dari ' + t.n)}</span></span>${t.type === 'skd' ? status(t) : ik('kanan')}</button>`; }).join('')}</div>` : '<div class="form kosongan"><p>Belum ada try out. Skor pertamamu nanti muncul di sini.</p></div>'}</section></div>`);
     $$('[data-to]').forEach((b) => b.onclick = () => startTO(b.dataset.to));
     $$('[data-ht]').forEach((b) => b.onclick = () => openHistory(+b.dataset.ht));
   };
-  function startTO(type) {
+  async function startTO(type) {
     const p = PACK[type];
-    if (!confirm(`${p.title}\n${p.sub}\n\nWaktu mulai berjalan setelah kamu menekan OK.`)) return;
-    const ids = p.build().filter(Boolean);
-    newSession({ kind: 'to', type, title: p.title, ids, min: p.min });
+    if (!(await tanya(p.title, `${p.sub.replace(/ · /g, ', ')}. Waktu langsung berjalan begitu kamu mulai dan tidak bisa dijeda.`, 'Mulai sekarang', 'Nanti dulu'))) return;
+    newSession({ kind: 'to', type, title: p.title, ids: p.build().filter(Boolean), min: p.min });
   }
   function openHistory(idx) {
     const t = ST.tos[idx]; if (!t) return;
@@ -420,100 +487,115 @@
     const ids = t.items.map((x) => x[0]);
     const per = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 }, cnt = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 }, tsec = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 }, right = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 };
     ids.forEach((id, i) => { const q = getQ(id); if (!q) return; const s = sectionOf(q); per[s] += pts(q, a[i]); cnt[s]++; tsec[s] += tm[i] || 0; if (a[i] != null && isOk(q, a[i])) right[s]++; });
-    SES = { kind: 'to', type: t.type, title: t.title, ids, i: 0, a, rg: {}, t: tm, mode: 'ujian', start: t.ts, end: t.ts + t.dur * 1000, dur: 0, rec: Object.fromEntries(ids.map((x, i) => [i, 1])), done: true, res: { per, cnt, tsec, right } };
-    saveSes(); go('#/sesi');
+    SES = { kind: 'to', type: t.type, title: t.title, ids, i: 0, a, rg: Object.fromEntries((t.rg || []).map((i) => [i, true])), t: tm, mode: 'ujian', start: t.ts, end: t.ts + t.dur * 1000, dur: (PACK[t.type] ? PACK[t.type].min : 0) * 60000, rec: Object.fromEntries(ids.map((x, i) => [i, 1])), done: true, res: { per, cnt, tsec, right } };
+    saveSes(); FHASIL = 'semua'; go('#/sesi');
   }
 
-  // ---------- review soal salah ----------
+  // ---------- ulangi soal salah ----------
   routes.review = function () {
-    setNav('home');
-    const ids = Object.entries(ST.wrong).sort((a, b) => a[1].ts - b[1].ts).map(([id]) => id).filter((id) => getQ(id));
-    if (!ids.length) { main().innerHTML = '<h1>Ulangi soal yang salah</h1><p>Antrean kosong. Soal yang kamu jawab salah akan masuk ke sini otomatis.</p><button class="btn" data-go="#/latihan">Ke latihan</button>'; return bindCommon(); }
-    const groups = {}; ids.forEach((id) => { const k = catKey(getQ(id)); groups[k] = (groups[k] || 0) + 1; });
-    main().innerHTML = `<h1>Ulangi soal yang salah</h1><p>${ids.length} soal di antrean. Soal keluar dari antrean setelah dijawab benar dua kali.</p>
-      <div class="chips">${Object.entries(groups).map(([k, n]) => `<button class="chip" data-rk="${esc(k)}">${esc(catLabel(k))} (${n})</button>`).join('')}</div>
-      <div class="row"><button class="btn pri" id="rall">Kerjakan 15 soal terlama</button></div>`;
-    bindCommon();
+    kepala('latihan', '#/', 'Beranda');
+    const W = Object.entries(ST.wrong).sort((a, b) => a[1].ts - b[1].ts).filter(([id]) => getQ(id)), ids = W.map((w) => w[0]);
+    if (!ids.length) return tulis('<h1>Antrean soal salah kosong.</h1><p class="redup">Soal yang kamu jawab salah otomatis masuk ke sini.</p><button type="button" class="btn utama" data-go="#/latihan" style="align-self:flex-start">Ke latihan</button>');
+    const G = {}; ids.forEach((id) => { const k = catKey(getQ(id)); G[k] = (G[k] || 0) + 1; });
+    const kali = (b) => `<span class="kali" role="img" aria-label="Benar ${b} dari 2 kali"><i class="${b > 0 ? 'on' : ''}"></i><i class="${b > 1 ? 'on' : ''}"></i></span>`, lama = (ts) => { const h = Math.floor((Date.now() - ts) / 864e5); return h < 1 ? 'hari ini' : h === 1 ? 'kemarin' : h < 14 ? h + ' hari lalu' : Math.floor(h / 7) + ' minggu lalu'; };
+    tulis(`<section class="tumpuk" style="gap:20px"><div style="display:flex;align-items:flex-end;gap:14px"><span class="ang besar" data-naik="${ids.length}">${ids.length}</span><h1 style="font-size:28px">soal nunggu dibenerin</h1></div><p style="display:flex;align-items:center;gap:12px">${kali(2)}<span class="redup">Benar dua kali, soalnya keluar dari antrean.</span></p><button type="button" class="btn utama" id="rall" style="max-width:420px">Kerjakan ${Math.min(15, ids.length)} soal terlama</button></section>
+      <div class="dua"><section>${judul('Per topik')}<div class="form">${Object.entries(G).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button type="button" class="baris" data-rk="${esc(k)}"><b style="flex:1">${esc(catLabel(k).replace(' · ', ', '))}</b><span class="ang" style="font-size:24px">${n}</span></button>`).join('')}</div></section>
+      <section>${judul('Paling lama di antrean')}<div class="form">${W.slice(0, 8).map(([id, w]) => { const q = getQ(id); return `<div class="baris"><span class="teks"><b>${esc(q.tp || topikOf(q))}</b><span class="redup kecil">${esc(sectionOf(q))}, ${lama(w.ts)}</span></span>${kali(w.b)}</div>`; }).join('')}</div></section></div>`);
     $('#rall').onclick = () => newSession({ kind: 'review', title: 'Ulangi soal salah', ids: ids.slice(0, 15), mode: 'belajar' });
-    $$('[data-rk]').forEach((b) => b.onclick = () => newSession({ kind: 'review', title: 'Ulangi ' + catLabel(b.dataset.rk), ids: ids.filter((id) => catKey(getQ(id)) === b.dataset.rk).slice(0, 20), mode: 'belajar' }));
+    $$('[data-rk]').forEach((b) => b.onclick = () => newSession({ kind: 'review', title: 'Ulangi ' + catLabel(b.dataset.rk).replace(' · ', ', '), ids: ids.filter((id) => catKey(getQ(id)) === b.dataset.rk).slice(0, 20), mode: 'belajar' }));
   };
 
   // ---------- materi ----------
   routes.materi = function (id) {
-    setNav('materi');
     const M = window.MATERI || [];
     if (id) {
-      const m = M.find((x) => x.id === id);
-      if (!m) return go('#/materi');
-      main().innerHTML = `<p><a href="#/materi">‹ Semua materi</a></p><article class="materi"><h1>${esc(m.title)}</h1>${m.html}</article>${m.pr ? `<div class="row sticky"><button class="btn pri" id="mpr">Latihan topik ini</button></div>` : ''}`;
-      if (m.pr) $('#mpr').onclick = () => startPractice(m.pr, 10, 'belajar');
-      $$('[data-demo]', main()).forEach((b) => b.onclick = () => demo(b));
+      const m = M.find((x) => x.id === id); if (!m) return go('#/materi');
+      kepala('materi', '#/materi', 'Semua materi');
+      tulis(`<article class="artikel"><h1>${esc(m.title)}</h1><p class="redup" style="font-size:18px">${esc(m.sub)}</p>${m.html}</article>${m.pr ? `<div class="lengket"><button type="button" class="btn utama lebar" data-pr="${esc(m.pr)}" data-jml="10">Latihan topik ini</button></div>` : ''}`);
+      $$('.artikel table').forEach((t) => { const w = document.createElement('div'); w.className = 'tblw'; t.replaceWith(w); w.appendChild(t); });
+      $$('.artikel .dtab').forEach((d) => { // tabel selisih dalam materi memakai visual yang sama
+        const b = $$('.dr b', d).map((e) => e.textContent), s = $$('.d1 i', d).map((e) => e.textContent), t = b.slice(0, -1).concat(String(+b[b.length - 2] + +s[s.length - 1]));
+        d.className = 'dvwrap'; d.innerHTML = t.map((x) => `<g class="dn"><text>${x}</text></g>`).join('') + s.map((x) => `<text class="dl l1">${x}</text>`).join('');
+      });
+      VIZ.hidupkan(main());
+      $$('[data-demo]').forEach((b) => b.onclick = () => demo(b));
       return;
     }
-    main().innerHTML = '<h1>Materi cara cepat</h1><div class="grid2">' + M.map((m) => `<a class="card" href="#/materi/${m.id}"><b>${esc(m.title)}</b><span>${esc(m.sub)}</span></a>`).join('') + '</div>';
+    kepala('materi');
+    const lem = M.filter((m) => WEAK.includes(m.id)), lain = M.filter((m) => !WEAK.includes(m.id));
+    const brs = (m, g) => `<a class="baris" href="#/materi/${m.id}">${g ? `<span style="width:76px;flex:none;display:flex;justify-content:center">${GBR[m.id].replace('height="52"', 'width="72" height="40"')}</span>` : ''}<span class="teks"><b>${esc(m.title)}</b><span class="redup kecil">${esc(m.sub)}</span></span>${g ? '' : ik('kanan')}</a>`;
+    tulis(`<h1>Cara cepat, langsung ke triknya.</h1><div class="dua"><section>${judul('Buat area lemahmu')}<div class="form">${lem.map((m) => brs(m, 1)).join('')}</div></section><section>${judul('Lainnya')}<div class="form">${lain.map((m) => brs(m)).join('')}</div></section></div>`);
   };
   function demo(b) {
-    const [type, opt] = b.dataset.demo.split('|');
-    const id = freshGen(type, opt);
-    const q = getQ(id);
-    const box = b.nextElementSibling;
-    box.innerHTML = `<div class="qcard demo"><div class="qtext">${q.q}</div><div class="opts-list${q.ofig ? ' figs' : ''}">${q.o.map((o, k) => `<div class="opt ro${q.ofig ? ' fig' : ''}${k === q.k ? ' right' : ''}"><span class="lt">${L[k]}</span><span class="ot">${o}</span></div>`).join('')}</div><details><summary>Lihat pembahasan langkah demi langkah</summary>${q.e}</details></div>`;
-    VIZ.hydrate(box);
-    b.textContent = 'Contoh lain';
+    const [type, opt] = b.dataset.demo.split('|'), q = getQ(freshGen(type, opt)), box = b.nextElementSibling; if (!q) return;
+    box.innerHTML = `<div class="tumpuk" data-tp="${esc(q.tp)}" style="gap:16px;margin-top:8px"><div class="tanya">${q.q}</div>${opsiHtml(q, null, true, true)}<details><summary>Lihat pembahasan langkah demi langkah</summary><div class="bahas"><div class="etext">${q.e}</div></div></details></div>`;
+    VIZ.hidupkan(box); b.textContent = 'Contoh lain';
   }
 
   // ---------- jelajah bank ----------
   routes.bank = function () {
-    setNav('latihan');
-    const subs = [...new Set(BANK.map((q) => q.s))];
-    main().innerHTML = `<h1>Jelajah bank soal</h1><div class="opts"><label>Bagian <select id="bs"><option value="">Semua</option>${subs.map((s) => `<option>${esc(s)}</option>`).join('')}</select></label><label>Cari <input id="bq" type="search" placeholder="kata kunci"></label></div><div id="bl" class="blist"></div>`;
+    kepala('latihan', '#/latihan', 'Latihan');
+    let bag = 'Semua', kata = '', batas = 30; const cocok = (q, b) => b === 'Semua' || sectionOf(q) === b;
+    tulis(`<h1>Jelajah bank soal</h1><div class="tumpuk"><div style="position:relative;max-width:620px"><label for="bq" aria-label="Cari soal" style="position:absolute;left:14px;top:14px;display:flex">${ik('cari')}</label><input class="cari" id="bq" type="search" placeholder="Cari kata, misalnya RAID" autocomplete="off"></div>${tabel(bag, ['Semua', 'TWK', 'TIU', 'TKP', 'SKB'].map((b) => [b, b + ' ' + BANK.filter((q) => cocok(q, b)).length]))}</div><section id="bl" style="max-width:860px;width:100%"></section>`);
     const draw = () => {
-      const s = $('#bs').value, k = $('#bq').value.toLowerCase();
-      const r = BANK.filter((q) => (!s || q.s === s) && (!k || (q.q + ' ' + q.tp).toLowerCase().includes(k)));
-      $('#bl').innerHTML = `<p class="small muted">${r.length} soal</p>` + r.slice(0, 80).map((q) => `<details class="bi"><summary><b>${esc(q.id)}</b> · ${esc(q.tp)} ${q.own ? '<span class="tag own">tambahan</span>' : ''}${ST.ans[q.id] ? ` <span class="tag ${ST.ans[q.id].c ? 'okb' : 'nob'}">${ST.ans[q.id].c}/${ST.ans[q.id].n}</span>` : ''}</summary><div class="qtext">${esc(q.q)}</div><ol type="A" class="small">${q.o.map((o, i) => `<li${i === q.k ? ' class="kk"' : ''}>${esc(o)}${q.sc ? ' <b>(' + q.sc[i] + ')</b>' : ''}</li>`).join('')}</ol><div class="etext small">${esc(q.e)}</div></details>`).join('') + (r.length > 80 ? '<p class="small muted">Menampilkan 80 pertama. Persempit pencarian.</p>' : '');
+      const r = BANK.filter((q) => cocok(q, bag) && (!kata || (q.q + ' ' + q.tp + ' ' + q.s).toLowerCase().includes(kata)));
+      $('#bl').innerHTML = `<p class="redup kecil" style="margin-bottom:10px" aria-live="polite">${r.length} soal</p><div class="form">${r.slice(0, batas).map((q) => { const a = ST.ans[q.id]; return `<div style="border-bottom:1px solid var(--garis)"><button type="button" data-id="${esc(q.id)}" aria-expanded="false" style="display:block;width:100%;padding:14px 16px"><span class="redup kecil" style="display:flex;justify-content:space-between;gap:10px;font-weight:600;margin-bottom:3px"><span>${esc(q.s)}, ${esc(q.tp)}</span>${a ? `<span style="flex:none">benar ${a.c} dari ${a.n}</span>` : ''}</span><span class="potong" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">${esc(q.q)}</span></button><div></div></div>`; }).join('') || '<div class="kosongan"><p><b>Belum ada yang cocok.</b><br>Coba kata yang lebih pendek atau pilih bagian lain.</p></div>'}</div>${r.length > batas ? `<button type="button" class="btn lebar" id="lebih" style="margin-top:10px">Tampilkan ${Math.min(30, r.length - batas)} lagi</button>` : ''}`;
+      $$('#bl [data-id]').forEach((b) => b.onclick = () => {
+        const q = BY[b.dataset.id], on = b.getAttribute('aria-expanded') !== 'true', isi = b.nextElementSibling;
+        b.setAttribute('aria-expanded', on); $('.potong', b).style.webkitLineClamp = on ? 'unset' : 2;
+        isi.innerHTML = on ? `<div class="tumpuk kecil" style="padding:0 16px 16px">${opsiHtml(q, null, true, true)}<p style="line-height:1.55">${txt(q, 'e')}</p>${q.own ? '<p class="redup">Soal tambahan, bukan dari bank soal kamu.</p>' : ''}</div>` : '';
+      });
+      if ($('#lebih')) $('#lebih').onclick = () => { batas += 30; draw(); };
     };
-    $('#bs').onchange = draw; $('#bq').oninput = draw; draw();
+    $('#bq').oninput = (e) => { kata = e.target.value.trim().toLowerCase(); batas = 30; draw(); };
+    $$('.tab [data-t]').forEach((b) => b.onclick = () => { bag = b.dataset.t; batas = 30; $$('.tab [data-t]').forEach((x) => x.setAttribute('aria-pressed', x === b)); draw(); });
+    draw();
   };
 
   // ---------- progres ----------
   routes.progres = function () {
-    setNav('progres');
-    const rows = Object.entries(ST.cat).sort((a, b) => a[0].localeCompare(b[0])).map(([k, s]) => {
-      const p = k === 'TKP' ? pct(s.p, s.n * 5) : pct(s.c, s.n);
-      return `<tr><td>${esc(catLabel(k))}</td><td>${s.n}</td><td><i class="bar"><i style="width:${p}%"></i></i>${k === 'TKP' ? (s.p / s.n).toFixed(1) + '/5' : p + '%'}</td><td>${Math.round(s.t / s.n)} dtk</td></tr>`;
-    }).join('');
-    main().innerHTML = `<h1>Progres</h1>${rows ? `<div class="tblw"><table><thead><tr><th>Topik</th><th>Soal</th><th>Hasil</th><th>Waktu</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p>Belum ada data. Mulai dari menu Latihan.</p>'}
-      <p class="small muted">Target kecepatan SKD: sekitar 55 detik per soal (100 menit untuk 110 soal). TKP bisa lebih cepat agar ada sisa waktu untuk TIU.</p>
-      <h2>Peta kemampuan TIU</h2><section class="panel">${tiuRadar()}</section>
-      <h2>Konsistensi 12 minggu</h2><section class="panel">${VIZ.heat(ST.days)}</section>
-      ${ST.tos.filter((x) => x.type === 'skd').length ? '<h2>Skor TO SKD</h2>' + VIZ.toChart(ST.tos.filter((x) => x.type === 'skd').slice(-12)) : ''}
-      <h2>Cadangan data</h2><p class="small">Progres tersimpan di browser ini saja. Simpan cadangan sebelum ganti HP atau menghapus data browser.</p>
-      <div class="row"><button class="btn" id="exp">Unduh cadangan</button><label class="btn">Pulihkan dari file<input type="file" id="imp" accept=".json" hidden></label><button class="btn danger" id="rst">Hapus semua progres</button></div>`;
-    $('#exp').onclick = () => { const b = new Blob([JSON.stringify(ST)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'cadangan-belajar-skd-' + today() + '.json'; a.click(); };
-    $('#imp').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { const d = JSON.parse(t); if (!d.cat) throw 0; ST = Object.assign(blank(), d); save(); toast('Progres dipulihkan.'); render(); } catch (x) { toast('File cadangan tidak dikenali.'); } }); };
-    $('#rst').onclick = () => { if (confirm('Hapus semua progres, riwayat TO, dan antrean soal salah? Tindakan ini tidak bisa dibatalkan.')) { ST = blank(); SES = null; save(); saveSes(); render(); } };
+    kepala('progres');
+    const S = ST.tos.filter((t) => t.type === 'skd').slice(-12), B = ST.tos.filter((t) => t.type === 'skb').slice(-12), h14 = VIZ.hari14(ST.days), tg = (t) => new Date(t.ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    const T = Object.entries(ST.cat).filter(([, s]) => s.n).map(([k, s]) => [catLabel(k).replace(/^(TIU|SKB) · /, ''), s.n, k === 'TKP' ? pct(s.p, s.n * 5) : pct(s.c, s.n), Math.round(s.t / s.n)]).sort((a, b) => a[2] - b[2]);
+    const akhir = S[S.length - 1], kr = akhir ? kurang(akhir.sc).map((x) => x[0]) : [], aman = ['TWK', 'TIU', 'TKP'].filter((k) => !kr.includes(k));
+    const h1 = !T.length ? 'Belum ada data. Mulai satu latihan dulu.' : !akhir ? 'Latihanmu mulai kelihatan polanya.' : !kr.length ? 'Tiga-tiganya di atas ambang.' : aman.length ? `${aman.join(' dan ')} aman. ${kr.join(' dan ')} masih kurang.` : 'Ketiganya masih di bawah ambang.';
+    const grs = '<div style="border-top:1px solid var(--garis)"></div>';
+    tulis(`<h1>${h1}</h1><div class="dua"><section>${judul('Riwayat skor try out', S.length > 1 ? `${tg(S[0])} sampai ${tg(akhir)}` : '')}${S.length || B.length ? `<div class="form">${[...(S.length ? ['TIU', 'TWK', 'TKP'].map((k) => VIZ.garis(k, S.map((t) => ({ l: tg(t), v: t.sc[k] })), PASS[k])) : []), ...(B.length ? [VIZ.garis('SKB, dari 500', B.map((t) => ({ l: tg(t), v: t.sc.SKB })), null)] : [])].join(grs)}</div>${S.length ? `<p class="kecil redup" style="margin-top:10px">Titik kosong berarti di bawah ambang. Total: ${S.map((t) => t.sc.total).join(', ')}.</p>` : ''}` : '<div class="form kosongan"><p>Grafik muncul setelah try out pertama.</p><button type="button" class="btn utama" data-go="#/to">Pilih try out</button></div>'}</section>
+      <section>${judul('Kemampuan TIU', 'akurasi per subtes')}<div class="form" style="padding:14px 6px 10px">${tiuRadar()}</div><p class="kecil redup" style="margin-top:10px">Titik kosong berarti di bawah 50% atau belum ada data.</p></section>
+      <section><div class="judul"><h2>14 hari terakhir</h2><span><span class="ang" style="font-size:26px">${h14.total}</span> <span class="redup kecil">soal</span></span></div><div class="form" style="padding:14px 12px 10px">${h14.html}</div></section>
+      <section>${judul('12 minggu terakhir')}<div class="form" style="padding:14px 14px 12px">${VIZ.heat(ST.days)}</div></section></div>
+      ${T.length ? `<section>${judul('Akurasi dan waktu per topik')}<table class="data"><thead><tr><th scope="col" style="width:40%">Topik</th><th scope="col">Soal</th><th scope="col">Akurasi</th><th scope="col">Detik</th></tr></thead><tbody>${T.map(([a, b, c, d]) => `<tr><th scope="row">${esc(a).replace(/\//g, '/<wbr>')}</th><td>${b}</td><td><b>${c}%</b></td><td>${d}</td></tr>`).join('')}</tbody></table><p class="kecil redup" style="margin-top:10px">Jatah SKD sekitar 55 detik per soal. TKP dihitung dari persen nilai maksimal.</p></section>` : ''}
+      <section class="form" style="padding:20px 18px"><h2>Cadangan data</h2><p class="redup" style="margin:6px 0 16px">Progres cuma tersimpan di browser ini. Ekspor sesekali, terutama sebelum ganti HP.</p><div class="deret-tombol"><button type="button" class="btn utama" id="exp">${ik('unduh')}Ekspor</button><button type="button" class="btn" id="bimp">${ik('unggah')}Impor</button></div><input type="file" id="imp" accept=".json" hidden><button type="button" id="rst" style="min-height:44px;margin-top:10px;color:var(--merah);font-weight:600">Hapus semua progres</button></section>`);
+    $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(ST)], { type: 'application/json' })); a.download = 'cadangan-belajar-skd-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Cadangan diekspor.'); };
+    $('#bimp').onclick = () => $('#imp').click();
+    $('#imp').onchange = async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      let d; try { d = JSON.parse(await f.text()); if (!d.cat || typeof d.cat !== 'object') throw 0; } catch (x) { return toast('File ini bukan cadangan Gak Siap CPNS.'); }
+      if (Object.keys(ST.cat).length && !(await tanya('Ganti progres di browser ini?', 'Progres yang sekarang akan ditimpa isi file cadangan.', 'Impor dan ganti'))) return;
+      ST = Object.assign(blank(), d); save(); tema(); toast('Progres diimpor.'); render();
+    };
+    $('#rst').onclick = async () => { if (await tanya('Hapus semua progres?', 'Akurasi, riwayat try out, dan antrean soal salah hilang permanen. Ekspor dulu kalau ragu.', 'Hapus semua')) { const set = ST.set; ST = blank(); ST.set = set; SES = null; save(); saveSes(); toast('Progres dihapus.'); render(); } };
   };
 
   // ---------- umum ----------
-  function bindCommon() {
-    $$('[data-go]').forEach((b) => b.onclick = () => go(b.dataset.go));
-    $$('[data-quick]').forEach((b) => b.onclick = () => startPractice('tiu:' + b.dataset.quick, 15, 'belajar'));
-  }
-  $('#theme').onclick = () => { const d = document.documentElement; const n = d.dataset.theme === 'dark' ? 'light' : 'dark'; d.dataset.theme = n; ST.set.theme = n; save(); };
-  if (ST.set.theme) document.documentElement.dataset.theme = ST.set.theme;
+  const gelapSistem = matchMedia('(prefers-color-scheme: dark)');
+  function tema() { const g = ST.set.theme ? ST.set.theme === 'dark' : gelapSistem.matches; document.documentElement.dataset.tema = g ? 'gelap' : 'terang'; $('meta[name=theme-color]').content = g ? '#0A1822' : '#E9F1F4'; return g; }
+  tema(); gelapSistem.addEventListener('change', tema);
+  $('#theme').onclick = () => { ST.set.theme = tema() ? 'light' : 'dark'; save(); tema(); };
   document.addEventListener('keydown', (e) => {
-    if (location.hash !== '#/sesi' || !SES || SES.done || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (location.hash !== '#/sesi' || !SES || SES.done || $('#lapis').firstChild || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     const k = 'abcde'.indexOf(e.key.toLowerCase());
     if (k >= 0) { const b = $$('.opt')[k]; if (b && !b.disabled) b.click(); }
-    if (e.key === 'ArrowRight') { const n = $('#next'); if (n) n.click(); }
-    if (e.key === 'ArrowLeft') { const p = $('#prev'); if (p && !p.disabled) p.click(); }
+    if (e.key === 'ArrowRight' && SES.i < SES.ids.length - 1) moveTo(SES.i + 1);
+    if (e.key === 'ArrowLeft') moveTo(SES.i - 1);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushTime(); else qStart = Date.now(); });
+  new ResizeObserver(() => document.documentElement.style.setProperty('--navh', innerWidth >= 900 ? '0px' : $('#nav').offsetHeight + 'px')).observe($('#nav'));
 
   // ---------- muat data ----------
   Promise.all(['bank-1.json', 'bank-2.json', 'bank-3.json', 'bank-4.json', 'extras.json'].map((f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); }))).then((parts) => {
     BANK = [].concat(...parts); BANK.forEach((q) => (BY[q.id] = q));
     render();
-  }).catch(() => { main().innerHTML = '<p>Gagal memuat bank soal. Periksa koneksi lalu muat ulang halaman.</p>'; });
+  }).catch(() => { document.body.classList.remove('penuh'); main().innerHTML = '<p>Gagal memuat bank soal. Periksa koneksi lalu muat ulang halaman.</p>'; });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
