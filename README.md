@@ -9,6 +9,7 @@ Web latihan SKD dan SKB CPNS (Pranata Komputer BPS). Bisa dipakai tanpa akun, at
 - `server/index.js` API akun di `/api/*`, jalan sebagai Cloudflare Worker.
 - `server/migrations/` susunan tabel database D1.
 - `wrangler.jsonc` setelan deploy. Push ke `main` otomatis tayang.
+- `tools/uji/` uji otomatis, jalankan `sh tools/uji/jalan.sh`. Cara membaca hasilnya ada di `CLAUDE.md`.
 - Data soal ada di `site/bank-*.json` dan `site/extras.json`.
 
 ## Akun
